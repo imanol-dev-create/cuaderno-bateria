@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cuaderno de Clases · Imanol García</title>
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <!-- Aviso de segunda pestaña abierta -->
+  <div id="banner-pestana" class="banner-alerta oculto" role="alert">
+    <span>El cuaderno ya está abierto en otra pestaña. Usá una sola para evitar escrituras cruzadas.</span>
+  </div>
+
+  <!-- Barra superior -->
+  <header class="topbar">
+    <div class="topbar-izq">
+      <button id="btn-home" class="logo-btn" type="button" aria-label="Imanol García - Profesor de Batería" title="Inicio">
+        <svg class="logo-svg" viewBox="0 0 360 112" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path fill-rule="evenodd" clip-rule="evenodd" fill="#0B0E14" d="
+    M0 4 H82 V24 H0 V4 Z
+    M12 10.5 C8.8 10.5 6.5 12 6.5 14 C6.5 16 8.8 17.5 12 17.5 C13.8 17.5 15 16.6 16.2 15.8 L62 16.8 V11.2 L16.2 12.2 C15 11.4 13.8 10.5 12 10.5 Z
+    M66 11.2 H71 V16.8 H66 V11.2 Z
+    M74.5 11.2 H82 V16.8 H74.5 V11.2 Z
+  "/>
+  <path fill="#0B0E14" d="
+    M0 32 H16 V37.5 C20.5 33 26 31.2 32.2 31.2 C38.5 31.2 43.2 33.8 46.5 38.2 C50.5 33.5 56 31.2 62.5 31.2 C74 31.2 82 39.2 82 51.5 V67 H65.5 V53 C65.5 47.5 62.2 44.5 57.5 44.5 C52.8 44.5 49.2 47.8 49.2 53.2 V67 H32.8 V53 C32.8 47.5 29.5 44.5 24.8 44.5 C20.1 44.5 16.5 47.8 16.5 53.2 V67 H0 V32 Z
+  "/>
+  <path fill="#0B0E14" d="
+    M0 73 H17.2 C17.8 87.5 27.5 96.2 41.2 96.2 C53.8 96.2 62.5 89.2 64.5 79.5 H41 V73 H82 V77.5 C82 97.8 65.8 110 41.2 110 C17.5 110 0 95.5 0 73 Z
+  "/>
+  <text x="98" y="64" fill="#0B0E14" font-family="system-ui, -apple-system, sans-serif" font-size="31" letter-spacing="0.4">
+    <tspan font-weight="400">IMANOL </tspan><tspan font-weight="800">GARCÍA</tspan>
+  </text>
+  <text x="99" y="90" fill="#0B0E14" font-family="system-ui, -apple-system, sans-serif" font-size="18.2" font-weight="800" letter-spacing="1.4" opacity="0.95">
+    PROFESOR DE BATERÍA
+  </text>
+</svg>
+      </button>
+      <span class="topbar-badge">Cuaderno</span>
+    </div>
+
+    <div class="topbar-der">
+      <button id="btn-pedidos-global" class="btn-top" type="button" title="Pedidos de canciones a sacar">
+        <span class="btn-top-ico" aria-hidden="true">♪</span>
+        <span>Pedidos a sacar</span>
+        <span id="badge-pedidos" class="pill-count oculto">0</span>
+      </button>
+
+      <button id="btn-chat-toggle" class="btn-top" type="button" title="Abrir panel de conversación con la IA">
+        <span class="btn-top-ico" aria-hidden="true">💬</span>
+        <span>Chat IA</span>
+      </button>
+
+      <button id="btn-ajustes" class="btn-top btn-top-ico-only" type="button" title="Ajustes y Backup" aria-label="Ajustes y Backup">
+        <span aria-hidden="true">⚙</span>
+        <span id="dot-backup" class="dot-aviso oculto" title="Hace varios días que no hacés un backup"></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Cuerpo principal -->
+  <div class="app-shell">
+    <!-- Barra lateral izquierda: días + lista de alumnos -->
+    <aside class="sidebar" aria-label="Alumnos por día">
+      <nav class="dias-nav" id="dias-nav" aria-label="Días de clase"></nav>
+
+      <div class="sidebar-esporadicos">
+        <button id="btn-esporadicos" class="btn-esporadicos" type="button">
+          <span>★ Esporádicos</span>
+          <span id="count-esporadicos" class="pill-soft">0</span>
+        </button>
+      </div>
+
+      <div class="sidebar-lista-wrap">
+        <div class="sidebar-subtitulo">
+          <span id="sidebar-titulo-dia">Lunes</span>
+          <span id="sidebar-count-dia" class="pill-soft">0</span>
+        </div>
+        <ul id="lista-alumnos" class="lista-alumnos"></ul>
+      </div>
+
+      <div class="sidebar-footer">
+        <button id="btn-nuevo-alumno" class="btn-nuevo-alumno" type="button">+ Agregar alumno</button>
+        <details id="details-archivados" class="archivados-box">
+          <summary>
+            <span>Archivados</span>
+            <span id="count-archivados" class="pill-soft">0</span>
+          </summary>
+          <ul id="lista-archivados" class="lista-archivados"></ul>
+        </details>
+      </div>
+    </aside>
+
+    <!-- Espacio central: pantalla del alumno o bienvenida -->
+    <main class="workspace" id="workspace">
+      <div id="vista-vacia" class="vista-bienvenida">
+        <div class="bienvenida-card">
+          <h1>Tu cuaderno de clases</h1>
+          <p>Elegí un alumno a la izquierda para abrir directo su <strong>hoja de hoy</strong>, o dictá abajo para crear o abrir un alumno.</p>
+          <div class="bienvenida-tips">
+            <div class="tip-chip"><strong>1 clic</strong> en un alumno → Hoja de hoy</div>
+            <div class="tip-chip"><strong>← Clase anterior</strong> para ver la última</div>
+            <div class="tip-chip"><strong>Materia Prima</strong> → los 32 bloques del Método</div>
+          </div>
+          <div class="bienvenida-acciones">
+            <button id="btn-bienvenida-nuevo" class="btn-primario" type="button">+ Cargar primer alumno</button>
+            <button id="btn-bienvenida-ajustes" class="btn-secundario" type="button">Configurar clave gratuita de Gemini</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="vista-alumno" class="vista-alumno oculto">
+        <!-- Encabezado ultralimpio: SOLO nombre grande + 3 desplegables -->
+        <div class="alumno-header">
+          <h1 id="alumno-nombre" class="alumno-nombre"></h1>
+          <div class="desplegables-bar" role="tablist" aria-label="Paneles del alumno">
+            <button id="btn-panel-repertorio" class="btn-desplegable" type="button" data-panel="repertorio" aria-expanded="false">
+              <span>Repertorio</span>
+              <span id="count-repertorio" class="pill-soft">0</span>
+            </button>
+            <button id="btn-panel-mapa" class="btn-desplegable" type="button" data-panel="mapa" aria-expanded="false">
+              <span>Materia Prima</span>
+              <span id="count-mapa" class="pill-soft">0</span>
+            </button>
+            <button id="btn-panel-ficha" class="btn-desplegable" type="button" data-panel="ficha" aria-expanded="false">
+              <span>Ficha</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Contenedor del desplegable abierto (Repertorio / Materia Prima / Ficha) -->
+        <section id="panel-desplegable" class="panel-desplegable oculto" aria-live="polite"></section>
+
+        <!-- Hoja de la clase (por defecto HOY) -->
+        <section id="hoja-clase" class="hoja-clase"></section>
+      </div>
+    </main>
+
+    <!-- Panel lateral derecho: Chat IA (se abre con consultas o dudas) -->
+    <aside id="panel-chat" class="panel-chat oculto" aria-label="Conversación con la IA">
+      <div class="panel-chat-header">
+        <h2>Asistente IA</h2>
+        <div class="panel-chat-acciones">
+          <button id="btn-chat-limpiar" class="btn-texto-chico" type="button" title="Limpiar charla">Limpiar</button>
+          <button id="btn-chat-cerrar" class="btn-cerrar-x" type="button" aria-label="Cerrar panel">✕</button>
+        </div>
+      </div>
+      <div id="chat-mensajes" class="chat-mensajes"></div>
+    </aside>
+  </div>
+
+  <!-- Zona fija inferior: vista previa "Entendí esto → Confirmar", tira con Deshacer y barra de dictado -->
+  <div class="dock-inferior">
+    <!-- Vista previa de 1 segundo antes de guardar -->
+    <div id="preview-card" class="preview-card oculto" role="dialog" aria-label="Confirmar cambios">
+      <div class="preview-header">
+        <span class="preview-titulo" id="preview-titulo">Entendí esto:</span>
+        <div class="preview-btns">
+          <button id="btn-preview-cancelar" class="btn-secundario" type="button">✕ Cancelar</button>
+          <button id="btn-preview-confirmar" class="btn-confirmar" type="button">✓ Confirmar</button>
+        </div>
+      </div>
+      <ul id="preview-lista" class="preview-lista"></ul>
+    </div>
+
+    <!-- Tira compacta de confirmación con Deshacer -->
+    <div id="toast-tira" class="toast-tira oculto" role="status" aria-live="polite">
+      <span id="toast-texto" class="toast-texto"></span>
+      <div class="toast-acciones">
+        <button id="btn-deshacer" class="btn-deshacer oculto" type="button">↩ Deshacer</button>
+        <button id="btn-toast-cerrar" class="btn-toast-x" type="button" aria-label="Cerrar aviso">✕</button>
+      </div>
+    </div>
+
+    <!-- Barra principal de dictado por voz -->
+    <div class="dictado-bar">
+      <button id="btn-mic" class="btn-mic" type="button" aria-label="Dictar por voz" title="Tocar para dictar / tocar para frenar">
+        <span class="mic-ico" aria-hidden="true">🎤</span>
+        <span id="mic-label" class="mic-label">Dictar</span>
+      </button>
+
+      <textarea
+        id="input-dictado"
+        class="input-dictado"
+        rows="2"
+        placeholder="Tocá Dictar o escribí lo que vieron hoy (ej: «De etapa 2 ya le sale el 1 y el 5, vimos el 9 y le cuesta el bombo, y arrancamos Flaca»)..."
+      ></textarea>
+
+      <button id="btn-enviar" class="btn-enviar" type="button">
+        <span id="enviar-label">Enviar</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal genérico reutilizable -->
+  <div id="modal-backdrop" class="modal-backdrop oculto" role="dialog" aria-modal="true">
+    <div class="modal-box" id="modal-box">
+      <div class="modal-header">
+        <h2 id="modal-titulo"></h2>
+        <button id="btn-modal-cerrar" class="btn-cerrar-x" type="button" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="modal-cuerpo" class="modal-cuerpo"></div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

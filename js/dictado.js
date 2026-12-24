@@ -1,0 +1,184 @@
+// Dictado continuo por voz en Chrome (Web Speech API) sin duplicados.
+// Algoritmo auditado: separa texto confirmado y provisorio, lee siempre desde event.resultIndex,
+// re-engancha tras 250ms si no se tocó Stop, tiene guardia anti-bucle y reintento progresivo en red.
+
+export class ControladorDictado {
+  constructor({ onTexto, onEstado, onError }) {
+    this.onTexto = onTexto || (() => {});
+    this.onEstado = onEstado || (() => {});
+    this.onError = onError || (() => {});
+
+    this.SpeechRecognition =
+      typeof window !== "undefined"
+        ? window.SpeechRecognition || window.webkitSpeechRecognition || null
+        : null;
+
+    this.recognition = null;
+    this.grabando = false;
+    this.detenidoPorUsuario = true;
+    this.confirmado = "";
+    this.provisorio = "";
+    this.tiemposReinicio = [];
+    this.reintentosRed = 0;
+    this.timerReinicio = null;
+  }
+
+  esCompatible() {
+    return Boolean(this.SpeechRecognition);
+  }
+
+  iniciar(textoActualEnBarra = "") {
+    if (!this.esCompatible()) {
+      this.onError("Este navegador no soporta dictado por voz. Usá Google Chrome en la notebook.");
+      return false;
+    }
+    if (this.grabando) return true;
+
+    this.confirmado = String(textoActualEnBarra || "").trim();
+    this.provisorio = "";
+    this.detenidoPorUsuario = false;
+    this.tiemposReinicio = [];
+    this.reintentosRed = 0;
+    this.grabando = true;
+    this.onEstado("grabando");
+
+    this._arrancarSesion();
+    return true;
+  }
+
+  detener() {
+    this.detenidoPorUsuario = true;
+    clearTimeout(this.timerReinicio);
+    this.timerReinicio = null;
+
+    if (this.recognition) {
+      try {
+        this.recognition.stop();
+      } catch {
+        this._consolidarYCerrar();
+      }
+    } else {
+      this._consolidarYCerrar();
+    }
+  }
+
+  _arrancarSesion() {
+    if (this.detenidoPorUsuario) return;
+
+    // Guardia anti-bucle: más de 5 reinicios en 10 segundos detienen la grabación
+    const ahora = Date.now();
+    this.tiemposReinicio = this.tiemposReinicio.filter((t) => ahora - t < 10000);
+    if (this.tiemposReinicio.length >= 5) {
+      this.detenidoPorUsuario = true;
+      this.grabando = false;
+      this.onEstado("error");
+      this.onError("El micrófono se reinició demasiadas veces seguidas. Revisá el permiso o el micrófono en Chrome.");
+      return;
+    }
+    this.tiemposReinicio.push(ahora);
+
+    const rec = new this.SpeechRecognition();
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.lang = "es-AR";
+    this.recognition = rec;
+
+    rec.onresult = (event) => {
+      this.reintentosRed = 0;
+      let nuevoProvisorio = "";
+      // NUNCA releer desde 0: siempre desde event.resultIndex
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const res = event.results[i];
+        const texto = (res[0]?.transcript || "").trim();
+        if (!texto) continue;
+        if (res.isFinal) {
+          this.confirmado = this._unirFragmento(this.confirmado, texto);
+        } else {
+          nuevoProvisorio = this._unirFragmento(nuevoProvisorio, texto);
+        }
+      }
+      this.provisorio = nuevoProvisorio;
+      this.onTexto(this._unirFragmento(this.confirmado, this.provisorio));
+    };
+
+    rec.onerror = (event) => {
+      const err = event.error;
+      if (err === "no-speech" || err === "aborted") {
+        // Reinicia solo en onend si no se tocó Stop
+        return;
+      }
+      if (err === "network") {
+        const esperas = [1000, 2000, 4000];
+        if (this.reintentosRed < esperas.length && !this.detenidoPorUsuario) {
+          const espera = esperas[this.reintentosRed++];
+          clearTimeout(this.timerReinicio);
+          this.timerReinicio = setTimeout(() => this._arrancarSesion(), espera);
+          return;
+        }
+        this.detenidoPorUsuario = true;
+        this.grabando = false;
+        this.onEstado("error");
+        this.onError("Se perdió la conexión con el reconocimiento de voz. Tu texto quedó guardado en la barra.");
+        return;
+      }
+      if (err === "not-allowed" || err === "service-not-allowed") {
+        this.detenidoPorUsuario = true;
+        this.grabando = false;
+        this.onEstado("error");
+        this.onError("Permiso de micrófono bloqueado. Tocá el ícono de candado/ajustes a la izquierda de la dirección en Chrome y habilitá el micrófono.");
+        return;
+      }
+      if (err === "audio-capture") {
+        this.detenidoPorUsuario = true;
+        this.grabando = false;
+        this.onEstado("error");
+        this.onError("No se detectó un micrófono disponible (o lo está usando otra aplicación).");
+      }
+    };
+
+    rec.onend = () => {
+      if (this.provisorio) {
+        this.confirmado = this._unirFragmento(this.confirmado, this.provisorio);
+        this.provisorio = "";
+        this.onTexto(this.confirmado);
+      }
+
+      if (this.detenidoPorUsuario) {
+        this._consolidarYCerrar();
+        return;
+      }
+
+      // Re-enganche automático tras 250ms si sigue grabando
+      clearTimeout(this.timerReinicio);
+      this.timerReinicio = setTimeout(() => {
+        if (!this.detenidoPorUsuario) this._arrancarSesion();
+      }, 250);
+    };
+
+    try {
+      rec.start();
+    } catch {
+      this.detenidoPorUsuario = true;
+      this.grabando = false;
+      this.onEstado("error");
+      this.onError("No se pudo iniciar el micrófono.");
+    }
+  }
+
+  _consolidarYCerrar() {
+    if (this.provisorio) {
+      this.confirmado = this._unirFragmento(this.confirmado, this.provisorio);
+      this.provisorio = "";
+      this.onTexto(this.confirmado);
+    }
+    this.recognition = null;
+    this.grabando = false;
+    this.onEstado("inactivo");
+  }
+
+  _unirFragmento(base, extra) {
+    if (!base) return extra;
+    if (!extra) return base;
+    return `${base} ${extra}`;
+  }
+}
