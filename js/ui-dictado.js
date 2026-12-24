@@ -1,9 +1,9 @@
-// La barra de abajo y el cartel "Sumar a Juana": dictar, revisar y guardar.
+// La barra de abajo y el cartel "Sumar a Juana": dictar, revisar y guardar. También contesta preguntas.
 // El alumno queda fijo al mandar: aunque después se abra otro, lo dictado va al que estaba abierto.
 
 import { ControladorDictado } from "./dictado.js";
 import { BLOQUES, planificar } from "./ficha.js";
-import { interpretar } from "./ia.js";
+import { interpretar, responder } from "./ia.js";
 import { guardarBorradores, leerBorradores, leerLS, LS_KEYS } from "./storage.js";
 import { boton, el } from "./utils.js";
 
@@ -13,7 +13,8 @@ export function iniciarBarra(app) {
   const panel = $("panel");
   const borradores = leerBorradores();
 
-  let charla = null; // { alumnoId, turnos: [{ profesor, ia }], acciones, tablas } mientras el cartel está abierto
+  // Mientras el cartel está abierto: { alumnoId, turnos y preguntas: [{ profesor, ia }], acciones, tablas, cartel }
+  let charla = null;
   let dueno = null; // De quién es lo que hay escrito en la barra
   let grabandoPara = null;
 
@@ -60,21 +61,24 @@ export function iniciarBarra(app) {
     await dictado.detenerYEsperar();
     const dicho = texto.value.trim();
     if (!dicho) return;
-    if (!charla) charla = { alumnoId: app.ruta.id, turnos: [] };
+    if (!charla) charla = { alumnoId: app.ruta.id, turnos: [], preguntas: [], acciones: null, cartel: null };
     const mia = charla;
     escribir("");
     mostrar("pensando", dicho);
 
-    const res = await interpretar({ apiKey: leerLS(LS_KEYS.API_KEY), texto: dicho, charla: mia.turnos, estado: app.estado, alumnoActivoId: mia.alumnoId });
+    const consulta = { apiKey: leerLS(LS_KEYS.API_KEY), estado: app.estado, alumnoActivoId: mia.alumnoId };
+    const res = await interpretar({ ...consulta, texto: dicho, charla: mia.turnos });
     if (charla !== mia) return; // Lo canceló mientras pensaba
+    if (!res.ok) return fallo(res, dicho);
 
-    if (!res.ok) {
-      // Lo dictado vuelve a la barra: nunca hay que repetirlo
-      if (mia.turnos.length === 0) cerrar();
-      else mostrar(mia.acciones ? "propuesta" : "duda");
-      escribir(dicho);
-      if (res.faltaClave) app.abrirAjustes(res.error);
-      else app.avisar(res.error);
+    if (res.pregunta) {
+      const contestado = await responder({ ...consulta, pregunta: dicho, previas: mia.preguntas });
+      if (charla !== mia) return;
+      if (!contestado.ok) return fallo(contestado, dicho);
+      mia.preguntas.push({ profesor: dicho, ia: contestado.respuesta });
+      // Con algo a medio guardar, la pregunta no se mete en esa charla
+      if (!mia.acciones) mia.turnos.push({ profesor: dicho, ia: res.crudo });
+      mostrar("respuesta", dicho);
       return;
     }
 
@@ -99,6 +103,15 @@ export function iniciarBarra(app) {
     } else {
       mostrar("propuesta");
     }
+  }
+
+  /** Lo dictado vuelve a la barra, así nunca hay que repetirlo, y se ve de nuevo lo que había antes. */
+  function fallo(res, dicho) {
+    if (charla.cartel) mostrar(...charla.cartel);
+    else cerrar();
+    escribir(dicho);
+    if (res.faltaClave) app.abrirAjustes(res.error);
+    else app.avisar(res.error);
   }
 
   const planear = (c, acciones) => planificar(acciones, { estado: app.estado, alumnoActivoId: c.alumnoId, tablas: c.tablas });
@@ -153,7 +166,8 @@ export function iniciarBarra(app) {
   // ---------- Cartel ----------
 
   function mostrar(que, dicho = charla.turnos.at(-1)?.profesor) {
-    const cuerpo = { pensando: cartelPensando, duda: cartelDuda, propuesta: cartelPropuesta }[que]();
+    const cuerpo = { pensando: cartelPensando, duda: cartelDuda, propuesta: cartelPropuesta, respuesta: cartelRespuesta }[que]();
+    if (que !== "pensando") charla.cartel = [que, dicho];
     panel.replaceChildren(el("div", { className: "panel-dictado" },
       el("div", { className: "dicho" }, el("p", null, "Vos dijiste"), el("blockquote", null, `«${dicho}»`)),
       ...cuerpo));
@@ -174,7 +188,17 @@ export function iniciarBarra(app) {
   function cartelDuda() {
     return [
       el("h1", { className: "panel-dictado__titulo", role: "alert" }, charla.duda),
-      el("div", { className: "panel-dictado__botones" }, boton("boton-panel boton-panel--listo", "Contestar", responder, { "data-primero": true }), botonCancelar())
+      el("div", { className: "panel-dictado__botones" }, boton("boton-panel boton-panel--listo", "Contestar", hablar, { "data-primero": true }), botonCancelar())
+    ];
+  }
+
+  function cartelRespuesta() {
+    const mia = charla;
+    const seguir = () => (mia.acciones ? mostrar("propuesta") : terminar(mia));
+    return [
+      el("p", { className: "respuesta", role: "status" }, mia.preguntas.at(-1).ia),
+      el("div", { className: "panel-dictado__botones" },
+        boton("boton-panel boton-panel--listo", mia.acciones ? "Volver a lo que ibas a guardar" : "Listo", seguir, { "data-primero": true }))
     ];
   }
 
@@ -199,12 +223,12 @@ export function iniciarBarra(app) {
       }),
       el("div", { className: "panel-dictado__botones" },
         boton("boton-panel boton-panel--listo", "Guardar", guardar, { "data-primero": true }),
-        boton("boton-panel", "Corregir", responder), botonCancelar())
+        boton("boton-panel", "Corregir", hablar), botonCancelar())
     ];
   }
 
   /** Contestar una duda o corregir: se dicta en la misma barra. */
-  function responder() {
+  function hablar() {
     if (dictado.esCompatible()) alternarDictado();
     else texto.focus();
   }
@@ -224,7 +248,8 @@ export function iniciarBarra(app) {
       escribir(borradores[clave] || "");
     }
     const nombre = app.alumno()?.nombre;
-    if (charla) texto.placeholder = charla.acciones ? "Decime qué cambio" : "Contestá acá";
+    if (charla?.cartel?.[0] === "respuesta") texto.placeholder = "Preguntame otra cosa, o contame algo para anotar";
+    else if (charla) texto.placeholder = charla.acciones ? "Decime qué cambio" : "Contestá acá";
     else texto.placeholder = nombre ? `Contame algo de ${nombre}` : "Alumno nuevo: Bruno, los martes, tiene batería";
     texto.setAttribute("aria-label", texto.placeholder);
     $("barra").classList.toggle("barra--pensando", que === "pensando");
@@ -244,7 +269,10 @@ export function iniciarBarra(app) {
     mandar();
   });
   addEventListener("keydown", (ev) => {
-    if (ev.key === "Escape" && charla && !$("dialogo").open) cancelar();
+    if (ev.key !== "Escape" || !charla || $("dialogo").open) return;
+    const [visible] = charla.cartel || [];
+    if (visible === "respuesta" && !charla.acciones) terminar(charla); // No había nada para guardar
+    else cancelar();
   });
 
   $("barra").hidden = false;

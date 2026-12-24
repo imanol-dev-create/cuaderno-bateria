@@ -225,6 +225,9 @@ test("datos de la versión anterior: el repertorio sale de las clases, en orden"
 
 test("los ejemplos que se le muestran a la IA son acciones válidas", () => {
   const ejemplos = construirSystemPrompt("", "").split("\n").filter((l) => l.startsWith('{"acciones"'));
-  assert.equal(ejemplos.length, 4);
-  for (const linea of ejemplos) assert.equal(dictar(JSON.parse(linea).acciones).ok, true, linea);
+  assert.equal(ejemplos.length, 5);
+  for (const ejemplo of ejemplos.map((l) => JSON.parse(l))) {
+    if (ejemplo.pregunta) assert.equal(ejemplo.acciones.length, 0);
+    else assert.equal(dictar(ejemplo.acciones).ok, true, JSON.stringify(ejemplo));
+  }
 });

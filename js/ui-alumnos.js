@@ -245,7 +245,8 @@ export function abrirAjustes(app, motivo = "") {
     el("label", { for: "clave" }, "Clave gratis de Google (Gemini)"), clave,
     el("p", null, "Se guarda solo en esta computadora y nunca va en el backup. ",
       el("a", { href: "https://aistudio.google.com/apikey", target: "_blank", rel: "noopener" }, "Conseguir una clave")),
-    el("p", null, "Al dictar, a Google le llega lo que decís, el nombre de pila y el día de tus alumnos, y las canciones del que está abierto. Lo que escribís a mano en Datos no se manda."),
+    el("p", null, "Al dictar, a Google le llega lo que decís, el nombre de pila y el día de tus alumnos, y las canciones del que está abierto. Si hacés una pregunta, también lo que vio cada uno y sus datos."),
+    el("p", null, "El apellido, el cumpleaños y «Para tener en cuenta» no se mandan nunca, salvo que los digas al dictar."),
     el("div", { className: "dialogo__botones" }, el("button", { type: "submit", className: "boton boton--listo" }, "Guardar y probar")),
     aviso));
 }

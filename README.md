@@ -2,13 +2,14 @@
 
 La ficha de cada alumno de batería de **Imanol García**: de un vistazo, todo lo que ya sabe. Su repertorio en orden, los ritmos, breaks, estilos y técnica que vio del [Método](https://imanol-dev-create.github.io/metodo-bateria/), y sus datos.
 
-No es un registro clase por clase (eso va en papel) y **nunca sugiere nada**: solo muestra lo que se le cuenta.
+No es un registro clase por clase (eso va en papel) y **nunca sugiere nada**: solo muestra lo que se le cuenta y contesta preguntas sobre eso.
 
 Está publicada en <https://imanol-dev-create.github.io/cuaderno-bateria/>. No cuesta nada: es una página sin servidor (HTML, CSS y JavaScript, sin compilar) y usa la clave gratis de Google para entender lo que se dicta.
 
 ## Cómo se usa
 
 - **Dictar:** abrir un alumno, tocar *Dictar*, hablar y tocar *Listo*. Muestra lo que entendió y recién guarda al tocar *Guardar*. También se puede escribir.
+- **Preguntar** en la misma barra: «¿quiénes tocan Flaca?», «¿cuántos alumnos tengo los jueves?». No guarda nada.
 - **Corregir a mano:** tocar el título de una columna la abre en grande, y ahí está *Editar*.
 - **Los números** abren ese ejercicio en el Método. Con borde punteado: todavía no sale.
 - **Cambiar a alguien de día**, o pasarlo a esporádico: en *Todos los alumnos*, arrastrarlo o tocar las flechitas.
@@ -39,7 +40,8 @@ La clave se consigue en [Google AI Studio](https://aistudio.google.com/apikey) (
 - **Todo cambio pasa por `app.cambiar`**: de a uno por vez, todo o nada, y con Deshacer.
 - **El alumno queda fijo al mandar lo dictado.** Se guarda en ese, aunque después se abra otro. Al guardar se calcula de nuevo sobre los datos de ese momento.
 - **"Sin ver" es una marca como las demás:** manda la más cercana al ejercicio (número, después frase, después módulo).
-- **Privacidad:** a Google solo van lo dictado, el nombre de pila y el día de los alumnos, y las canciones del que está abierto (`construirContexto` en `js/ia.js`). Nunca apellidos, cumpleaños ni notas.
+- **Anotar y contestar son dos consultas separadas** (`interpretar` y `responder` en `js/ia.js`). La primera solo avisa que es una pregunta; así, lo que se cambie para contestar no afecta lo que se anota.
+- **Privacidad:** al anotar, a Google van lo dictado, el nombre de pila y el día de los alumnos, y las canciones del que está abierto (`construirContexto`). Al preguntar, además, lo que vio cada uno y sus datos (`describirFichas`). Nunca apellidos, cumpleaños ni "Para tener en cuenta".
 - **Nada personal en este repositorio, que es público.** `.gitignore` frena los `.json`, pero no si se arrastran en la web de GitHub: nunca subir un backup.
 - **Convive con el Método en la misma dirección:** base propia (`cuaderno_bateria`), claves con prefijo `cuaderno_` y nunca `localStorage.clear()`.
 - **Lo dictado se muestra siempre como texto** (`el()` en `js/utils.js`), nunca como HTML.

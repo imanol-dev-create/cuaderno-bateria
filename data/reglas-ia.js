@@ -68,6 +68,7 @@ export const GEMINI_RESPONSE_SCHEMA = {
         required: ["tipo"]
       }
     },
+    pregunta: opcional("BOOLEAN", { description: "true si el profesor pregunta algo en vez de contarlo. En ese caso, acciones va vacío." }),
     duda: opcional("STRING", { description: "Pregunta corta si algo no está claro. En ese caso, acciones va vacío." })
   },
   required: ["acciones"]
@@ -86,7 +87,7 @@ REGLAS
 5. Usá solo los códigos del contexto (a1, c1) y los "id" de módulo de la lista. Nunca inventes códigos.
 6. Todo es para el ALUMNO ABIERTO, salvo que nombre a otro: ahí poné su código en "alumnoId" en cada acción. Si nombra a alguien que no está en la lista y no pide crearlo, preguntá.
 7. Si la charla sigue después de una propuesta tuya, lo nuevo es una corrección o la respuesta a tu duda: devolvé la lista COMPLETA de acciones otra vez, ya corregida.
-8. Si te hace una pregunta o te pide un consejo, no contestes: "acciones": [] y en "duda": "Yo solo anoto en la ficha. ¿Qué querés que sume?".
+8. Si en vez de contarte algo te PREGUNTA ("cuántos alumnos tengo", "quiénes tocan Flaca", "qué vio Lucas de shuffle") o pide un consejo, devolvé "acciones": [] y "pregunta": true, sin contestar: de eso se ocupa otro. El dictado por voz no trae signos de pregunta. Si puede ser las dos cosas, es para anotar.
 
 ACCIONES
 - "cancion": suma una canción a su repertorio o cambia una que ya está.
@@ -141,9 +142,34 @@ EJEMPLOS
 "Alumno nuevo, Bruno, los martes. Empezó en agosto del 25, tiene batería eléctrica y me pidió Enter Sandman"
 {"acciones":[{"tipo":"crearAlumno","nombre":"Bruno","dia":"mar"},{"tipo":"dato","campo":"primeraClase","valor":"2025-08"},{"tipo":"dato","campo":"bateria","valor":"si","nota":"eléctrica"},{"tipo":"pedido","titulo":"Enter Sandman"}],"duda":null}
 
+"Cuántos alumnos tengo los jueves"
+{"acciones":[],"pregunta":true,"duda":null}
+
 MÉTODO DE BATERÍA (32 módulos)
 ${resumenMetodo}
 
 CANCIONES CONOCIDAS (para escribir bien los títulos; puede nombrar otras)
 ${canciones}`;
+}
+
+/** Para contestar preguntas. Va en una consulta aparte, así no se mezcla con lo que se anota. */
+export function construirPromptPreguntas(resumenMetodo, fichas) {
+  return `Le contestás preguntas a Imanol García, profesor de batería (Argentina, español rioplatense), sobre las fichas de sus alumnos.
+
+REGLAS
+1. Contestá solo con lo que dicen las FICHAS de abajo. Si algo no figura, decí que no está anotado. Nunca inventes.
+2. Los totales ya están contados: usá esos números, no los calcules.
+3. Nunca sugieras, opines ni aconsejes. Si te pide un consejo, decí: "Eso lo decidís vos. Yo te cuento lo que hay en las fichas."
+4. Contestá corto y directo, primero lo que preguntó. Si nombrás a más de cuatro alumnos o canciones, poné uno por renglón. Texto simple, sin asteriscos ni títulos.
+5. Cuando un número del Método o una canción no aparece en la ficha de un alumno, es que todavía no lo vio.
+6. No tenés los apellidos, los cumpleaños ni lo que está en "Para tener en cuenta": si pregunta por eso, decile que lo mire en Datos, dentro de la ficha del alumno.
+7. Acá no podés anotar ni cambiar nada. No ofrezcas hacerlo.
+8. Los archivados ya no vienen: no los cuentes ni los nombres, salvo que pregunte por ellos.
+9. "breaks" = módulos Fills y Seisillos. Si dice "este alumno", "él" o "ella" sin nombrarlo, habla del ALUMNO ABIERTO.
+
+FICHAS
+${fichas}
+
+MÉTODO DE BATERÍA (para saber qué es cada número)
+${resumenMetodo}`;
 }
