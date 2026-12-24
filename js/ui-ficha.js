@@ -183,13 +183,22 @@ function tarjetaModulo(v, { conNombres, entero = false, acciones = [] }) {
   const mostrar = (x, tieneInsignia) => (tieneInsignia && !entero ? x.vistos.filter(aclaracion) : x.vistos);
   let cuerpo;
   if (v.grupos && !(v.completo && !entero && !v.vistos.some(aclaracion))) {
-    cuerpo = v.grupos.map((g) => {
-      const suya = insigniaDe(g);
-      const lista = mostrar(g, suya);
-      return el("div", { className: "frase" },
-        el("strong", null, g.grupo.nombre), suya && el("span", { className: "insignia" }, suya), g.nota && el("small", null, `(${g.nota})`),
-        lista.length > 0 && numeros(lista, conNombres, v.mod));
-    });
+    // En la ficha, si hay varias frases enteras van juntas en una fila: ahí cada número es una frase
+    let enteras = entero ? [] : v.grupos.filter((g) => g.completo && !g.nota && !g.vistos.some(aclaracion));
+    if (enteras.length < 3) enteras = [];
+    const resto = v.grupos.filter((g) => !enteras.includes(g));
+    cuerpo = [
+      enteras.length > 0 && el("div", { className: "frase" },
+        el("strong", null, v.mod.unidadGrupo === "frase" ? "Frases enteras" : "Bloques enteros"),
+        el("div", { className: "pads" }, enteras.map((g) => pad({ ...g.vistos[0], n: g.grupo.n, nombre: g.grupo.nombre })))),
+      ...resto.map((g) => {
+        const suya = insigniaDe(g);
+        const lista = mostrar(g, suya);
+        return el("div", { className: "frase" },
+          el("strong", null, g.grupo.nombre), suya && el("span", { className: "insignia" }, suya), g.nota && el("small", null, `(${g.nota})`),
+          lista.length > 0 && numeros(lista, conNombres, v.mod));
+      })
+    ];
   } else {
     const lista = v.grupos ? [] : mostrar(v, insignia);
     cuerpo = lista.length > 0 && numeros(lista, conNombres, v.mod);
