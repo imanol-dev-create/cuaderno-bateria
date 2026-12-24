@@ -75,6 +75,34 @@ export function formatearFecha(fecha, larga = false) {
   return larga ? `${mes} de ${m[1]}` : `${mes.slice(0, 3)} ${m[1]}`;
 }
 
+/** Minutos de una duración escrita como salga: "media hora", "1 hora y media", "45 min". Null si no se entiende. */
+export function minutosDe(texto) {
+  const t = String(texto || "").toLowerCase().trim();
+  if (/^(1\/2|½|media)( hora| h)?$/.test(t)) return 30;
+  const hora = t.match(/^(\d+(?:[.,]\d+)?|una|un)?\s*(?:horas?|hs?)\b\.?(.*)$/);
+  if (hora) {
+    const horas = /^una?$/.test(hora[1] || "una") ? 1 : Number(hora[1].replace(",", "."));
+    const resto = hora[2].match(/\d+/);
+    return Math.round(horas * 60) + (/media/.test(hora[2]) ? 30 : resto ? Number(resto[0]) : 0);
+  }
+  const minutos = t.match(/^(\d+)\s*(?:m|min|mins|minutos)?\.?$/);
+  return minutos ? Number(minutos[1]) : null;
+}
+
+/** Mes y día de un cumpleaños escrito como salga: "14 de marzo", "14/3", "14/03/2012". Null si no se entiende. */
+export function mesYDia(texto) {
+  const t = String(texto || "").toLowerCase();
+  const valida = (mes, dia) => (mes >= 1 && mes <= 12 && dia >= 1 && dia <= 31 ? { mes, dia } : null);
+  let m = t.match(/\d{4}-(\d{1,2})-(\d{1,2})/);
+  if (m) return valida(Number(m[1]), Number(m[2]));
+  m = t.match(/(\d{1,2})\s*(?:de\s+)?([a-zñ]{3,})/);
+  if (m) return valida(MESES.findIndex((nombre) => nombre.startsWith(m[2].slice(0, 3).replace("set", "sep"))) + 1, Number(m[1]));
+  m = t.match(/(\d{1,2})[/-](\d{1,2})/);
+  return m ? valida(Number(m[2]), Number(m[1])) : null;
+}
+
+export const nombreDeMes = (n) => MESES[n - 1] || "";
+
 export function diasDesde(iso) {
   const ms = Date.now() - new Date(iso).getTime();
   return Number.isNaN(ms) ? null : Math.max(0, Math.floor(ms / 86400000));

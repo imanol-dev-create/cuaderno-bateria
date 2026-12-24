@@ -13,7 +13,7 @@ export function iniciarBarra(app) {
   const panel = $("panel");
   const borradores = leerBorradores();
 
-  // Mientras el cartel está abierto: { alumnoId, turnos y preguntas: [{ profesor, ia }], acciones, tablas, cartel }
+  // Mientras el cartel está abierto: { alumnoId, turnos y preguntas: [{ profesor, ia }], respuesta, acciones, tablas, cartel }
   let charla = null;
   let dueno = null; // De quién es lo que hay escrito en la barra
   let grabandoPara = null;
@@ -75,7 +75,8 @@ export function iniciarBarra(app) {
       const contestado = await responder({ ...consulta, pregunta: dicho, previas: mia.preguntas });
       if (charla !== mia) return;
       if (!contestado.ok) return fallo(contestado, dicho);
-      mia.preguntas.push({ profesor: dicho, ia: contestado.respuesta });
+      mia.preguntas.push({ profesor: dicho, ia: contestado.crudo });
+      mia.respuesta = contestado.respuesta;
       // Con algo a medio guardar, la pregunta no se mete en esa charla
       if (!mia.acciones) mia.turnos.push({ profesor: dicho, ia: res.crudo });
       mostrar("respuesta", dicho);
@@ -196,7 +197,7 @@ export function iniciarBarra(app) {
     const mia = charla;
     const seguir = () => (mia.acciones ? mostrar("propuesta") : terminar(mia));
     return [
-      el("p", { className: "respuesta", role: "status" }, mia.preguntas.at(-1).ia),
+      el("p", { className: "respuesta", role: "status" }, mia.respuesta),
       el("div", { className: "panel-dictado__botones" },
         boton("boton-panel boton-panel--listo", mia.acciones ? "Volver a lo que ibas a guardar" : "Listo", seguir, { "data-primero": true }))
     ];

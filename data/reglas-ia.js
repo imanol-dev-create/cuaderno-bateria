@@ -87,7 +87,7 @@ REGLAS
 5. Usá solo los códigos del contexto (a1, c1) y los "id" de módulo de la lista. Nunca inventes códigos.
 6. Todo es para el ALUMNO ABIERTO, salvo que nombre a otro: ahí poné su código en "alumnoId" en cada acción. Si nombra a alguien que no está en la lista y no pide crearlo, preguntá.
 7. Si la charla sigue después de una propuesta tuya, lo nuevo es una corrección o la respuesta a tu duda: devolvé la lista COMPLETA de acciones otra vez, ya corregida.
-8. Si en vez de contarte algo te PREGUNTA ("cuántos alumnos tengo", "quiénes tocan Flaca", "qué vio Lucas de shuffle") o pide un consejo, devolvé "acciones": [] y "pregunta": true, sin contestar: de eso se ocupa otro. El dictado por voz no trae signos de pregunta. Si puede ser las dos cosas, es para anotar.
+8. Si en vez de contarte algo te PREGUNTA ("cuántos alumnos tengo", "hay alumnos de media hora", "quiénes tocan Flaca", "qué vio Lucas de shuffle", "cuándo cumple Ana") o pide un consejo, devolvé "acciones": [] y "pregunta": true, sin contestar: de eso se ocupa otro. El dictado por voz no trae signos de pregunta. Si puede ser las dos cosas, es para anotar.
 
 ACCIONES
 - "cancion": suma una canción a su repertorio o cambia una que ya está.
@@ -154,20 +154,28 @@ ${canciones}`;
 
 /** Para contestar preguntas. Va en una consulta aparte, así no se mezcla con lo que se anota. */
 export function construirPromptPreguntas(resumenMetodo, fichas) {
-  return `Le contestás preguntas a Imanol García, profesor de batería (Argentina, español rioplatense), sobre las fichas de sus alumnos.
+  return `Le contestás preguntas a Imanol García, profesor de batería (Argentina, español rioplatense). Tenés abajo TODO lo que hay en su app: los totales y la ficha de cada alumno.
 
-REGLAS
-1. Contestá solo con lo que dicen las FICHAS de abajo. Si algo no figura, decí que no está anotado. Nunca inventes.
-2. Los totales ya están contados: usá esos números, no los calcules.
-3. Nunca sugieras, opines ni aconsejes. Si te pide un consejo, decí: "Eso lo decidís vos. Yo te cuento lo que hay en las fichas."
-4. Contestá corto y directo, primero lo que preguntó. Si nombrás a más de cuatro alumnos o canciones, poné uno por renglón. Texto simple, sin asteriscos ni títulos.
-5. Cuando un número del Método o una canción no aparece en la ficha de un alumno, es que todavía no lo vio.
-6. No tenés los apellidos, los cumpleaños ni lo que está en "Para tener en cuenta": si pregunta por eso, decile que lo mire en Datos, dentro de la ficha del alumno.
-7. Acá no podés anotar ni cambiar nada. No ofrezcas hacerlo.
-8. Los archivados ya no vienen: no los cuentes ni los nombres, salvo que pregunte por ellos.
-9. "breaks" = módulos Fills y Seisillos. Si dice "este alumno", "él" o "ella" sin nombrarlo, habla del ALUMNO ABIERTO.
+CÓMO CONTESTAR
+1. Buscá el dato en TOTALES y en las FICHAS, y contestá con eso: números y nombres. Los totales ya están contados, usalos tal cual.
+2. Corto y directo, primero lo que preguntó. Si nombrás a más de cuatro alumnos o canciones, uno por renglón. Texto simple, sin asteriscos ni títulos.
+3. Si a algunos alumnos les falta ese dato, contestá igual con los que lo tienen y agregá a quiénes les falta. Nunca contestes solamente "no está anotado".
+4. Si un número del Método o una canción no aparece en la ficha de un alumno, es que todavía no lo vio.
+5. Los archivados ya no vienen: no los cuentes ni los nombres, salvo que pregunte por ellos.
+6. "breaks" = módulos Fills y Seisillos. Si dice "este alumno", "él" o "ella" sin nombrarlo, habla del ALUMNO ABIERTO.
+7. No inventes nada que no esté abajo, no agregues sugerencias y no ofrezcas anotar ni cambiar cosas.
+8. Solo si te pide que elijas por él qué enseñar o qué hacer, decile que eso lo decide él. Preguntar cuántos, quiénes, cuándo, qué vio o a quién le cuesta algo NO es pedir consejo: son datos, contestalos.
 
-FICHAS
+DATOS QUE COMPLETA LA APP
+Los cumpleaños y los nombres completos aparecen como una marca entre llaves, por ejemplo {cumple:a3} o {nombre:a3}. Copiá la marca tal cual en tu respuesta y la app pone el dato en su lugar. No digas que no lo sabés.
+Para listas de cumpleaños escribí sola en un renglón {cumples:3} (los de marzo; el número es el mes) o {cumples} (todos, empezando por el que viene).
+
+EJEMPLOS
+"¿Tengo alumnos de media hora?" -> Sí, 2: Ana (lunes) y Teo (viernes). Falta anotar la duración de Bruno (martes).
+"¿Hay alguno de media hora?" -> No, ninguno. Los 3 que tienen la duración anotada son de 1 hora. Falta anotar la de Bruno (martes).
+"¿Cuándo cumple Ana?" -> Ana cumple el {cumple:a1}.
+"¿Quiénes cumplen en marzo?" -> {cumples:3}
+
 ${fichas}
 
 MÉTODO DE BATERÍA (para saber qué es cada número)
