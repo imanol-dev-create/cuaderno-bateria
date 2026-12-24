@@ -1,6 +1,6 @@
 // La ficha de un alumno (columnas) y cada bloque en grande, donde también se puede corregir a mano.
 
-import { BLOQUES, datosQueFaltan, detalleCancion, identificarCancion, marcasDeAlumno, NIVELES, nombrarLoQueFalta, textoEdad } from "./ficha.js";
+import { BLOQUES, datosQueFaltan, detalleCancion, identificarCancion, marcasDeAlumno, NIVELES, nombrarLoQueFalta, textoBateria, textoEdad } from "./ficha.js";
 import { bloqueDeModulo, modulosById, obtenerEstadoEfectivo, urlMetodoParaRef, vistoDelModulo } from "./metodo-helper.js";
 import { logo } from "./ui-alumnos.js";
 import { boton, el, enumerar, formatearFecha, nombreDiaPorId, normalizarFecha } from "./utils.js";
@@ -69,11 +69,11 @@ function barraDelDia(app, a) {
 }
 
 function chipsDeDatos(a) {
-  const { primeraClase, bateria, bateriaDetalle, otrosInstrumentos } = a.datos;
+  const { primeraClase, otrosInstrumentos } = a.datos;
   const chips = [textoEdad(a.datos)].filter(Boolean);
   if (/^\d{4}/.test(primeraClase)) chips.push(`Arrancó en ${formatearFecha(primeraClase, true)}`);
   else if (primeraClase) chips.push(`Arrancó: ${primeraClase}`);
-  if (bateria) chips.push(`${bateria === "si" ? "Tiene batería" : "No tiene batería"}${bateriaDetalle ? ` (${bateriaDetalle})` : ""}`);
+  if (a.datos.bateria) chips.push(textoBateria(a.datos));
   if (otrosInstrumentos && otrosInstrumentos !== "Ninguno") chips.push(`También toca: ${otrosInstrumentos}`);
   if (a.pedidos.length > 0) chips.push(`Pidió ${a.pedidos.length === 1 ? "1 canción" : `${a.pedidos.length} canciones`}`);
   return chips;

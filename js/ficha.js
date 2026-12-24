@@ -58,13 +58,14 @@ const TEXTO_ESTADO = { bien: "Visto", proceso: "Todavía no sale", nada: "Sin ve
 /** Completa lo que falte, así un alumno viejo o cargado a medias nunca rompe la pantalla. */
 export function completarAlumno(a) {
   const cumple = leerCumpleanos(a.datos?.cumpleanos);
-  return {
+  const alumno = {
     ...a,
     dia: TODOS_LOS_DIAS.some((d) => d.id === a.dia) ? a.dia : ESPORADICO,
     orden: Number(a.orden) || 0,
     archivado: Boolean(a.archivado),
     datos: {
       ...Object.fromEntries(DATOS.map((d) => [d.id, ""])),
+      bateriaTipo: "", // "acústica", "electrónica" o "acústica y electrónica"
       bateriaDetalle: "",
       edadAl: "", // Qué día se anotó la edad, para que siga creciendo aunque no se sepa el cumpleaños
       ...a.datos,
@@ -75,6 +76,9 @@ export function completarAlumno(a) {
     notas: a.notas || [],
     aclaraciones: { ...a.aclaraciones } // Una aclaración por módulo: { shuffle: "recién empezamos" }
   };
+  // Antes el tipo de batería se anotaba suelto, en el detalle
+  if (alumno.datos.bateria === "si" && !alumno.datos.bateriaTipo) ponerBateria(alumno.datos, "si", alumno.datos.bateriaDetalle);
+  return alumno;
 }
 
 export function crearAlumno(nombre, dia, alumnos) {
@@ -84,12 +88,60 @@ export function crearAlumno(nombre, dia, alumnos) {
 }
 
 export function datosQueFaltan(alumno) {
-  return DATOS.filter((d) => (d.id === "edad" ? edadDe(alumno.datos) === null : !alumno.datos[d.id]));
+  const { datos } = alumno;
+  const falta = {
+    edad: () => edadDe(datos) === null,
+    bateria: () => !datos.bateria || faltaTipoDeBateria(datos)
+  };
+  return DATOS.filter((d) => (falta[d.id] ? falta[d.id]() : !datos[d.id]));
 }
 
 /** "duración y cumpleaños", o vacío si está todo. */
 export function nombrarLoQueFalta(alumno) {
-  return enumerar(datosQueFaltan(alumno).map((d) => d.corto || d.nombre.toLowerCase()));
+  return enumerar(datosQueFaltan(alumno).map((d) =>
+    (d.id === "bateria" && faltaTipoDeBateria(alumno.datos) ? "tipo de batería" : d.corto || d.nombre.toLowerCase())));
+}
+
+// ---------- Batería ----------
+
+export const faltaTipoDeBateria = (datos) => datos.bateria === "si" && !datos.bateriaTipo;
+
+/** "Tiene batería electrónica (una Alesis)", o vacío si no se sabe. */
+export function textoBateria(datos) {
+  if (!datos.bateria) return "";
+  const tiene = datos.bateria === "si" ? `Tiene batería${datos.bateriaTipo ? ` ${datos.bateriaTipo}` : ""}` : "No tiene batería";
+  return tiene + (datos.bateriaDetalle ? ` (${datos.bateriaDetalle})` : "");
+}
+
+function leerTipoDeBateria(texto) {
+  const t = normalizarTexto(texto);
+  if (/\b(las dos|ambas)\b/.test(t)) return "acústica y electrónica";
+  return [/acustic/.test(t) && "acústica", /electr|digital/.test(t) && "electrónica"].filter(Boolean).join(" y ");
+}
+
+/** Lo que queda de "sí, una electrónica Alesis" sacando si tiene y de qué tipo es. */
+function tieneAlgoMas(texto) {
+  return normalizarTexto(texto).replace(/\b(si|no|tiene|es|una|la|las|dos|ambas|bateria|acustica|electronica|electrica|digital|y)\b/g, "").trim() !== "";
+}
+
+/** `valor`: "si", "no", "electrónica"... Lo que no se menciona (el tipo o el detalle) queda como estaba. */
+export function ponerBateria(datos, valor, detalle = "") {
+  const dicho = String(valor ?? "").trim();
+  if (!dicho) {
+    datos.bateria = datos.bateriaTipo = datos.bateriaDetalle = "";
+    return;
+  }
+  const extra = detalle || (tieneAlgoMas(dicho) ? dicho : "");
+  const cambia = /^no\b/.test(normalizarTexto(dicho)) ? "no" : "si";
+  if (cambia !== datos.bateria) datos.bateriaDetalle = "";
+  datos.bateria = cambia;
+  datos.bateriaTipo = cambia === "no" ? "" : leerTipoDeBateria(dicho) || leerTipoDeBateria(detalle) || datos.bateriaTipo;
+  // "electrónica, una Alesis" -> "una Alesis": el tipo ya va aparte
+  if (extra) {
+    datos.bateriaDetalle = !tieneAlgoMas(extra) ? "" : extra
+      .replace(/bater[ií]a|ac[uú]stica|electr[oó]nica|el[eé]ctrica/gi, " ").replace(/\s+/g, " ")
+      .replace(/^[\s,.;:]*(s[ií](?=[\s,]))?[\s,.;:]*|[\s,.;:]+$/gi, "");
+  }
 }
 
 // ---------- Edad y cumpleaños ----------
@@ -399,10 +451,8 @@ export function planificar(acciones, { estado, alumnoActivoId = null, tablas = {
         if (!dato) return error("No entendí qué dato es.");
         const valor = texto(acc.valor);
         if (dato.id === "bateria") {
-          const no = /^no\b/.test(normalizarTexto(valor));
-          al.datos.bateria = !valor ? "" : no ? "no" : "si";
-          al.datos.bateriaDetalle = texto(acc.nota);
-          anotar("datos", al.datos.bateria === "si" ? "Tiene batería" : "No tiene batería", al.datos.bateriaDetalle);
+          ponerBateria(al.datos, valor, texto(acc.nota));
+          anotar("datos", textoBateria(al.datos) || "Batería: sin dato", faltaTipoDeBateria(al.datos) ? "Falta saber si es acústica o electrónica" : "");
         } else if (dato.id === "edad") {
           ponerEdad(al.datos, valor);
           anotar("datos", `Edad: ${textoEdad(al.datos) || "sin dato"}`, leerCumpleanos(al.datos.cumpleanos)?.anio ? `Cumple el ${al.datos.cumpleanos}` : "");

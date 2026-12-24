@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   completarAlumno, crearMarca, datosQueFaltan, edadDe, identificarCancion, limpiarInstrumentos, marcasDeAlumno,
-  migrarDesdeV1, planificar, ponerCumpleanos, ponerEdad, prepararCambio
+  migrarDesdeV1, nombrarLoQueFalta, planificar, ponerBateria, ponerCumpleanos, ponerEdad, prepararCambio, textoBateria
 } from "../js/ficha.js";
 import { construirSystemPrompt } from "../data/reglas-ia.js";
 import { bloqueDeModulo, modulosById, vistoDelModulo } from "../js/metodo-helper.js";
@@ -136,9 +136,44 @@ test("datos, notas y lo que falta", () => {
     { tipo: "nota", nota: "Se frustra si vamos rápido" },
     { tipo: "nota", nota: "se frustra si vamos rapido" }
   ]);
-  assert.deepEqual([juana.datos.primeraClase, juana.datos.bateria, juana.datos.bateriaDetalle], ["2024-03", "si", "eléctrica"]);
+  assert.deepEqual([juana.datos.primeraClase, juana.datos.bateria, juana.datos.bateriaTipo, juana.datos.bateriaDetalle], ["2024-03", "si", "electrónica", ""]);
   assert.equal(juana.notas.length, 1);
   assert.equal(datosQueFaltan(juana).length, 5);
+});
+
+test("batería: acústica o electrónica, y el detalle no se pierde", () => {
+  const casos = [
+    [["electronica", "una Alesis"], ["si", "electrónica", "una Alesis"]],
+    [["si", "electrónica"], ["si", "electrónica", ""]],
+    [["si", "acústica, una Pearl"], ["si", "acústica", "una Pearl"]],
+    [["sí, una electrónica Alesis"], ["si", "electrónica", "una Alesis"]],
+    [["Tiene una batería acústica"], ["si", "acústica", ""]],
+    [["las dos"], ["si", "acústica y electrónica", ""]],
+    [["si"], ["si", "", ""]],
+    [["sí", "desde 2025"], ["si", "", "desde 2025"]],
+    [["no"], ["no", "", ""]],
+    [["no", "practica con palillos"], ["no", "", "practica con palillos"]]
+  ];
+  for (const [entra, sale] of casos) {
+    const { datos } = alumno();
+    ponerBateria(datos, ...entra);
+    assert.deepEqual([datos.bateria, datos.bateriaTipo, datos.bateriaDetalle], sale, entra.join(" + "));
+  }
+
+  // De a partes: lo que ya se sabía queda
+  const { datos } = alumno();
+  ponerBateria(datos, "si", "una Roland");
+  assert.ok(datosQueFaltan({ datos }).some((d) => d.id === "bateria"));
+  assert.match(nombrarLoQueFalta({ datos }), /tipo de batería/);
+  ponerBateria(datos, "electronica");
+  assert.equal(textoBateria(datos), "Tiene batería electrónica (una Roland)");
+  assert.ok(!datosQueFaltan({ datos }).some((d) => d.id === "bateria"));
+  ponerBateria(datos, "si");
+  assert.equal(datos.bateriaTipo, "electrónica");
+  ponerBateria(datos, "no");
+  assert.equal(textoBateria(datos), "No tiene batería");
+
+  assert.equal(alumno({ datos: { bateria: "si", bateriaDetalle: "electrónica" } }).datos.bateriaTipo, "electrónica");
 });
 
 test("edad y cumpleaños se juntan, en cualquier orden, y la edad se actualiza sola", () => {

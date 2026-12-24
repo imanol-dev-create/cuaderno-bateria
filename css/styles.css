@@ -295,9 +295,11 @@ small { font-size: 0.95em; font-weight: 400; color: var(--gris); }
 .dato__campo::placeholder { font-size: 1.25rem; font-weight: 700; color: #57522f; }
 .dato__campo--chico { min-height: 1.9rem; font-size: 1.15rem; font-weight: 600; }
 .dato__campo--chico::placeholder { font-size: 1.1rem; font-weight: 500; }
-.dato__opciones { display: flex; align-items: center; gap: 0.6rem; }
+.dato__opciones { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.dato__opciones .dato__campo { flex: 1 1 9rem; width: auto; min-width: 0; margin-left: 0.4rem; }
+.dato__opciones .dato__pregunta { margin-left: 0.4rem; }
 .dato__pregunta { font-size: 1.15rem; font-weight: 700; color: #57522f; }
-.opcion { min-width: 4.4rem; min-height: 2.4rem; border: 2px solid var(--tinta); border-radius: 0.7rem; background: #fff; font-size: 1.15rem; font-weight: 800; }
+.opcion { min-height: 2.3rem; padding: 0 0.75rem; border: 2px solid var(--tinta); border-radius: 0.7rem; background: #fff; font-size: 1.15rem; font-weight: 800; }
 .opcion[aria-pressed="true"] { background: var(--tinta); color: #fff; }
 
 .datos-listas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: 1.3rem 1.2rem; align-items: start; }
@@ -383,6 +385,9 @@ dialog[open], dialog form { display: grid; gap: 0.9rem; }
 .dialogo__aviso:empty { display: none; }
 dialog label { font-weight: 700; margin-bottom: -0.5rem; }
 
+@media (min-width: 900px) {
+  .dato--doble { grid-column: span 2; }
+}
 @media (max-width: 700px) {
   #barra { flex-wrap: wrap; padding-inline: 1rem; }
   #texto { order: -1; flex-basis: 100%; }

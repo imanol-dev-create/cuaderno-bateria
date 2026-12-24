@@ -7,7 +7,7 @@ import {
   GEMINI_API_BASE, GEMINI_MODEL, GEMINI_RESPONSE_SCHEMA, construirPromptPreguntas, construirSystemPrompt
 } from "../data/reglas-ia.js";
 import {
-  datosQueFaltan, detalleCancion, edadDe, marcasDeAlumno, NIVELES, nombrarLoQueFalta, textoEdad
+  datosQueFaltan, detalleCancion, edadDe, faltaTipoDeBateria, marcasDeAlumno, NIVELES, nombrarLoQueFalta, textoBateria, textoEdad
 } from "./ficha.js";
 import { generarResumenParaIA, modulosById, nombreModuloConNumero, vistoDelModulo } from "./metodo-helper.js";
 import {
@@ -144,6 +144,8 @@ export function describirFichas({ estado, alumnoActivoId }) {
     contar("No tocan otro instrumento", activos.filter((a) => a.datos.otrosInstrumentos === "Ninguno")),
     contar("Falta anotar si tocan otro instrumento", activos.filter((a) => !a.datos.otrosInstrumentos)),
     contar("Tienen batería", activos.filter((a) => a.datos.bateria === "si")),
+    ...["acústica", "electrónica"].map((tipo) => contar(`Tienen batería ${tipo}`, activos.filter((a) => a.datos.bateriaTipo.includes(tipo)))),
+    contar("Tienen batería pero falta anotar si es acústica o electrónica", activos.filter((a) => faltaTipoDeBateria(a.datos))),
     contar("No tienen batería", activos.filter((a) => a.datos.bateria === "no")),
     contar("Falta anotar si tienen batería", activos.filter((a) => !a.datos.bateria)),
     contar("Cuándo arrancaron, del que más hace al más nuevo", conFecha, (a) => `${nombre(a)} ${formatearFecha(a.datos.primeraClase, true)}`),
@@ -156,14 +158,14 @@ export function describirFichas({ estado, alumnoActivoId }) {
 
   const ficha = (a) => {
     const { modulos, extras } = vistos.get(a);
-    const { primeraClase, duracion, bateria, bateriaDetalle, cumpleanos, otrosInstrumentos, nivelInicial } = a.datos;
+    const { primeraClase, duracion, cumpleanos, otrosInstrumentos, nivelInicial } = a.datos;
     const falta = "falta anotarlo";
     return [
       `## ${nombre(a)}${a.archivado ? ", archivado" : ""}`,
       `Edad: ${textoEdad(a.datos) || falta} · Cumpleaños: ${cumpleanos || falta}`,
       `Primera clase: ${[formatearFecha(primeraClase, true), haceCuanto(primeraClase)].filter(Boolean).join(", ") || falta} · ` +
         `Duración de la clase: ${duracion ? nombreDeDuracion(duracion) : falta} · ` +
-        `Batería en casa: ${{ si: "sí", no: "no" }[bateria] || falta}${bateriaDetalle ? ` (${bateriaDetalle})` : ""} · ` +
+        `Batería en casa: ${textoBateria(a.datos) || falta} · ` +
         `Otros instrumentos: ${otrosInstrumentos || falta} · Con qué nivel llegó: ${nivelInicial || falta}`,
       `Repertorio en orden, ${a.repertorio.length} canciones: ${a.repertorio.map((c, i) =>
         `${i + 1}. ${[c.titulo + (c.artista ? ` de ${c.artista}` : ""), NIVELES[c.nivel].toLowerCase(), detalleCancion(c, true)].filter(Boolean).join(", ")}`).join("; ") || "ninguna"}`,

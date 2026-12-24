@@ -41,7 +41,7 @@ test("los totales van contados y sin archivados", () => {
 
 test("cada ficha dice qué vio, qué le falta y las aclaraciones", () => {
   for (const parte of [
-    "1. Flaca, sale bien, mayo de 2024 (falta el final)", "Primera clase: marzo de 2024", "Batería en casa: sí (eléctrica)", "Duración de la clase: media hora (30 minutos)", "Duración de la clase: falta anotarlo", "Para tener en cuenta: Le encanta Nirvana",
+    "1. Flaca, sale bien, mayo de 2024 (falta el final)", "Primera clase: marzo de 2024", "Batería en casa: Tiene batería electrónica", "Tienen batería electrónica: 1 (Juana Pérez (jueves))", "Tienen batería acústica: 0", "Duración de la clase: media hora (30 minutos)", "Duración de la clase: falta anotarlo", "Para tener en cuenta: Le encanta Nirvana",
     "Etapa 1 · Inicial: todo", "Etapa 2 · Bombo en 1 y 3: todo menos 9",
     "Etapa 13 · Shuffle: 1, 2, 5 (el 5 todavía no sale) (recién empezamos)", "Etapa 9 · Bombo en semis: Frase 3: todo", "Fuera del Método: Break de la murga"
   ]) assert.ok(texto.includes(parte), `${parte}\n\n${texto}`);

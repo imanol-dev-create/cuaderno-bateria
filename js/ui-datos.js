@@ -1,14 +1,13 @@
 // Pantalla "Datos" de un alumno: lo que falta está en amarillo, con la pregunta para hacerle.
 // Se escribe encima y se guarda solo. Con Enter pasa a la siguiente pregunta que falta.
 
-import { DATOS, datosQueFaltan, identificarCancion, limpiarInstrumentos, ponerCumpleanos, ponerEdad, textoEdad } from "./ficha.js";
+import { DATOS, datosQueFaltan, identificarCancion, limpiarInstrumentos, ponerBateria, ponerCumpleanos, ponerEdad, textoEdad } from "./ficha.js";
 import { selectorDeDia } from "./ui-alumnos.js";
 import { cabezaGrande } from "./ui-ficha.js";
 import { boton, el, formatearFecha, generarId, normalizarFecha, normalizarTexto } from "./utils.js";
 
 export function vistaDatos(app) {
   const a = app.alumno();
-  const guardarDato = (campo, valor) => app.editarAlumno(a.id, (x) => (x.datos[campo] = valor), "Guardado");
   const faltan = datosQueFaltan(a);
   const falta = (d) => faltan.includes(d);
 
@@ -30,14 +29,28 @@ export function vistaDatos(app) {
     }));
   };
 
-  const campoBateria = (d) => tarjeta(d.nombre, falta(d),
-    el("div", { className: "dato__opciones" }, [["si", "Sí"], ["no", "No"]].map(([id, texto]) =>
-      boton("opcion", texto, () => guardarDato("bateria", a.datos.bateria === id ? "" : id), { "aria-pressed": String(a.datos.bateria === id) })),
-    falta(d) ? el("span", { className: "dato__pregunta" }, d.pregunta) : el("input", {
+  const campoBateria = (d) => {
+    const { bateria, bateriaTipo, bateriaDetalle } = a.datos;
+    const alternarTipo = (tipo) => app.editarAlumno(a.id, ({ datos }) => {
+      const tipos = ["acústica", "electrónica"].filter((t) => datos.bateriaTipo.includes(t) !== (t === tipo));
+      datos.bateria = tipos.length > 0 ? "si" : "";
+      datos.bateriaTipo = tipos.join(" y ");
+    }, "Guardado");
+    const opcion = (texto, activa, alTocar) => boton("opcion", texto, alTocar, { "aria-pressed": String(activa) });
+    const pregunta = () => el("span", { className: "dato__pregunta" }, bateria === "si" ? "Tiene. ¿De qué tipo?" : d.pregunta);
+    const detalle = () => el("input", {
       type: "text", className: "dato__campo dato__campo--chico", "aria-label": "Detalle de la batería", "data-foco": "bateriaDetalle",
-      placeholder: "Detalle", value: a.datos.bateriaDetalle, autocomplete: "off", onKeydown: irALaSiguiente,
-      onChange: (ev) => guardarDato("bateriaDetalle", ev.target.value.trim())
-    })));
+      placeholder: "Marca o detalle", value: bateriaDetalle, autocomplete: "off", onKeydown: irALaSiguiente,
+      onChange: (ev) => app.editarAlumno(a.id, (x) => (x.datos.bateriaDetalle = ev.target.value.trim()), "Guardado")
+    });
+    const ficha = tarjeta(d.nombre, falta(d), el("div", { className: "dato__opciones" },
+      opcion("No", bateria === "no", () => app.editarAlumno(a.id, (x) => ponerBateria(x.datos, bateria === "no" ? "" : "no"), "Guardado")),
+      opcion("Acústica", bateriaTipo.includes("acústica"), () => alternarTipo("acústica")),
+      opcion("Electrónica", bateriaTipo.includes("electrónica"), () => alternarTipo("electrónica")),
+      falta(d) ? pregunta() : detalle()));
+    ficha.classList.add("dato--doble");
+    return ficha;
+  };
 
   const nombre = tarjeta("Nombre", false, el("input", {
     type: "text", className: "dato__campo", "aria-label": "Nombre", "data-foco": "nombre", value: a.nombre,
