@@ -5,17 +5,19 @@ import { CATALOGO_SEMILLA } from "../data/catalogo-canciones.js";
 import { ACCIONES_VALIDAS } from "../data/reglas-ia.js";
 import {
   bloqueDeModulo,
+  buscarModulo,
   itemsByRef,
-  modulosById,
   nombreModuloConNumero,
   obtenerEstadoHeredado,
-  resolverAccionMetodo
+  resolverAccionMetodo,
+  simplificarAccionMetodo
 } from "./metodo-helper.js";
 import {
   ahoraLocalISO,
   anioDeNacimiento,
   clonar,
   enumerar,
+  enumerarNumeros,
   escribirCumpleanos,
   ESPORADICO,
   formatearFecha,
@@ -278,7 +280,7 @@ function describirMarcas({ modulo, marcas }) {
   return [...juntas.values()].map(({ marca, frase, items }) => {
     let que = "todo";
     if (items.length === 1 && items[0].nombre) que = `${items[0].n}. ${items[0].nombre}`;
-    else if (items.length > 0) que = enumerar(items.map((it) => it.n));
+    else if (items.length > 0) que = enumerarNumeros(items.map((it) => it.n));
     return {
       texto: [nombreModuloConNumero(modulo), frase?.nombre, que].filter(Boolean).join(" · "),
       nota: TEXTO_ESTADO[marca.estado] + (marca.nota ? ` (${marca.nota})` : "")
@@ -406,15 +408,15 @@ export function planificar(acciones, { estado, alumnoActivoId = null, tablas = {
       }
 
       case "metodo": {
-        const mod = modulosById.get(acc.modulo);
+        const mod = buscarModulo(acc.modulo);
         if (!mod) return error("No reconocí de qué parte del Método es.");
         const bloque = bloqueDeModulo(mod);
         const aclaracion = texto(acc.notaModulo);
-        const hayNumeros = acc.numeros?.length > 0 || ["modulo", "grupo", "bloque"].includes(acc.alcance);
-        if (!hayNumeros && !aclaracion) return error(`¿Qué números de ${nombreModuloConNumero(mod)}?`);
+        const pedidos = simplificarAccionMetodo(acc).filter((x) => x.numeros?.length > 0 || ["modulo", "grupo", "bloque"].includes(x.alcance));
+        if (pedidos.length === 0 && !aclaracion) return error(`¿Qué números de ${nombreModuloConNumero(mod)}? Si es entero, decime «todo».`);
 
-        if (hayNumeros) {
-          const res = resolverAccionMetodo({ ...acc, estado: acc.estado || "bien" });
+        for (const pedido of pedidos) {
+          const res = resolverAccionMetodo({ ...pedido, estado: pedido.estado || "bien" });
           if (!res.ok) return res;
           for (const ref of res.limpiarRefs) marcas.delete(`${al.id}::${ref}`);
           for (const m of res.marcas) {

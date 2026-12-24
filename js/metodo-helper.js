@@ -167,6 +167,39 @@ export function urlMetodoParaRef(ref) {
   return item ? METODO_DATA.base + (item.link || item.ref) : null;
 }
 
+/** Encuentra el módulo por su id y, si la IA mandó otra cosa, por el número de etapa, el nombre o un alias. */
+export function buscarModulo(texto) {
+  const exacto = modulosById.get(texto);
+  if (exacto) return exacto;
+  const t = normalizarTexto(String(texto ?? ""));
+  const numero = t.match(/^(?:(?:la|el) )?(?:(?:etapa|bloque|modulo|nivel|seccion) )?(\d+)$/);
+  return [...modulosById.values()].find((m) =>
+    (numero ? m.num === Number(numero[1]) : t && [m.nombre, ...(m.alias || [])].some((n) => normalizarTexto(n) === t))) || null;
+}
+
+/**
+ * Deja lo pedido en su forma más simple, aunque venga medio mal: "el bloque 1" de una etapa que no tiene bloques
+ * es la etapa entera, y "las frases 1 y 2" son dos pedidos. Devuelve una lista.
+ */
+export function simplificarAccionMetodo(accion) {
+  const mod = buscarModulo(accion.modulo);
+  if (!mod) return [];
+  const numeros = accion.numeros?.length > 0 ? accion.numeros : null;
+  const partes = mod.tipo === "grupos" ? mod.grupos : mod.bloques || [];
+  const cual = accion.grupo ?? accion.bloqueLista ?? null;
+  const base = { ...accion, modulo: mod.id };
+
+  const pideParte = accion.alcance === "bloque" || accion.alcance === "grupo" || (cual !== null && !numeros && accion.alcance !== "modulo");
+  if (!pideParte) return [base];
+  if (partes.length === 0) return [{ ...base, alcance: numeros ? "ritmos" : "modulo" }];
+
+  // "las frases 1, 2 y 3": los números son de las frases o de los bloques, no de los ritmos
+  const elegidas = cual !== null ? [cual] : numeros || [];
+  return elegidas.map((x) => (mod.tipo === "grupos"
+    ? { ...base, alcance: "grupo", grupo: parseInt(String(x).replace(/\D+/g, ""), 10), numeros: null }
+    : { ...base, alcance: "bloque", bloqueLista: String(x), grupo: null, numeros: null }));
+}
+
 /**
  * Resuelve y valida una acción `metodo`, dictada o hecha a mano,
  * usando únicamente IDs reales de METODO_DATA.

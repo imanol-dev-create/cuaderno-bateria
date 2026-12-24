@@ -108,6 +108,42 @@ test("Método: lo que no vio no aparece, y las frases se muestran por separado",
   assert.deepEqual(v.grupos.map((g) => [g.grupo.n, g.completo, g.vistos.length]), [[3, true, 8], [5, false, 2]]);
 });
 
+test("Método: bloques, frases y etapas enteras, aunque la IA lo mande medio mal", () => {
+  const casos = [
+    // Una etapa sin bloques adentro: "el bloque 1" es la etapa entera
+    [{ modulo: "inicial", alcance: "modulo" }, "Etapa 1 · Inicial · todo"],
+    [{ modulo: "inicial", alcance: "bloque", bloqueLista: "1" }, "Etapa 1 · Inicial · todo"],
+    [{ modulo: "inicial", alcance: "bloque" }, "Etapa 1 · Inicial · todo"],
+    [{ modulo: "inicial", alcance: "grupo", grupo: 1 }, "Etapa 1 · Inicial · todo"],
+    [{ modulo: "inicial", alcance: "bloque", numeros: [1, 2] }, "Etapa 1 · Inicial · 1 y 2"],
+    [{ modulo: "1", alcance: "modulo" }, "Etapa 1 · Inicial · todo"],
+    [{ modulo: "Etapa 2", alcance: "modulo" }, "Etapa 2 · Bombo en 1 y 3 · todo"],
+    [{ modulo: "bloque 3", alcance: "bloque" }, "Etapa 3 · Sin bombo en el 3 · todo"],
+    [{ modulo: "Palillos", alcance: "modulo" }, "Palillos · todo"],
+    // Un bloque de adentro
+    [{ modulo: "shuffle", alcance: "bloque", bloqueLista: "2" }, "Etapa 13 · Shuffle · 13 a 24"],
+    [{ modulo: "shuffle", alcance: "grupo", grupo: 2 }, "Etapa 13 · Shuffle · 13 a 24"],
+    [{ modulo: "shuffle", alcance: "bloque", numeros: [2] }, "Etapa 13 · Shuffle · 13 a 24"],
+    [{ modulo: "fills", alcance: "bloque", bloqueLista: "En el 4" }, "Fills · 1 a 4"],
+    // Frases y bloques de las Etapas 9 y 10
+    [{ modulo: "bombo-semis", grupo: 3 }, "Etapa 9 · Bombo en semis · Frase 3 · todo"],
+    [{ modulo: "bombo-semis", alcance: "bloque", bloqueLista: "frase 3" }, "Etapa 9 · Bombo en semis · Frase 3 · todo"],
+    [{ modulo: "bombo-semis", alcance: "grupo", numeros: [1, 2] }, "Etapa 9 · Bombo en semis · Frase 1 · todo / Etapa 9 · Bombo en semis · Frase 2 · todo"],
+    [{ modulo: "bombo-semis", grupo: 3, numeros: [1, 2] }, "Etapa 9 · Bombo en semis · Frase 3 · 1 y 2"],
+    [{ modulo: "tambor-semis", alcance: "bloque", bloqueLista: "1" }, "Etapa 10 · Tambor en semis · Bloque 1 · todo"]
+  ];
+  for (const [accion, espera] of casos) {
+    const res = dictar([{ tipo: "metodo", estado: "bien", ...accion }]);
+    const sale = res.ok ? res.plan.renglones.map((x) => x.texto).join(" / ") : res.error;
+    if (espera instanceof RegExp) assert.match(sale, espera, JSON.stringify(accion));
+    else assert.equal(sale, espera, JSON.stringify(accion));
+  }
+  // Lo que no se puede saber, se pregunta
+  assert.match(dictar([{ tipo: "metodo", modulo: "shuffle" }]).error, /¿Qué números de Etapa 13.*todo/);
+  assert.equal(dictar([{ tipo: "metodo", modulo: "shuffle", alcance: "bloque", bloqueLista: "9" }]).ok, false);
+  assert.equal(dictar([{ tipo: "metodo", modulo: "99", alcance: "modulo" }]).ok, false);
+});
+
 test("un número que no existe frena todo el lote", () => {
   const res = dictar([{ tipo: "cancion", titulo: "Flaca" }, { tipo: "metodo", modulo: "inicial", numeros: [40] }]);
   assert.equal(res.ok, false);
@@ -302,7 +338,7 @@ test("datos de la versión anterior: el repertorio sale de las clases, en orden"
 
 test("los ejemplos que se le muestran a la IA son acciones válidas", () => {
   const ejemplos = construirSystemPrompt("", "").split("\n").filter((l) => l.startsWith('{"acciones"'));
-  assert.equal(ejemplos.length, 6);
+  assert.equal(ejemplos.length, 7);
   for (const ejemplo of ejemplos.map((l) => JSON.parse(l))) {
     if (ejemplo.pregunta) assert.equal(ejemplo.acciones.length, 0);
     else assert.equal(dictar(ejemplo.acciones).ok, true, JSON.stringify(ejemplo));

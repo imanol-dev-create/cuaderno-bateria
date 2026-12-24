@@ -142,6 +142,17 @@ export function enumerar(partes) {
   return `${partes.slice(0, -1).join(", ")} y ${partes.at(-1)}`;
 }
 
+/** [1, 2, 3, 4, 8] -> "1 a 4 y 8" */
+export function enumerarNumeros(numeros) {
+  const tramos = [];
+  for (const n of numeros) {
+    const ultimo = tramos.at(-1);
+    if (ultimo && n === ultimo.at(-1) + 1) ultimo.push(n);
+    else tramos.push([n]);
+  }
+  return enumerar(tramos.flatMap((t) => (t.length > 3 ? `${t[0]} a ${t.at(-1)}` : t.map(String))));
+}
+
 export function generarId() {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
   return "id-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
