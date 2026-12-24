@@ -1,7 +1,8 @@
 // Pantalla "Todos los alumnos" y los carteles de alumno nuevo, backup y ajustes.
 
-import { crearAlumno } from "./ficha.js";
+import { crearAlumno, marcasDeAlumno, sacarRetirados } from "./ficha.js";
 import { probarConexion } from "./ia.js";
+import { retiradosDelMetodo } from "./metodo-helper.js";
 import { descargarBackup, escribirLS, leerLS, LS_KEYS, restaurarBackup, validarBackup } from "./storage.js";
 import { boton, clonar, diaDeHoy, DIAS_SEMANA, diasDesde, el, ESPORADICO, normalizarTexto, TODOS_LOS_DIAS } from "./utils.js";
 
@@ -16,6 +17,19 @@ export function logo(className) {
 export function selectorDeDia(valor, attrs = {}) {
   return el("select", attrs, TODOS_LOS_DIAS.map((d) =>
     el("option", { value: d.id, selected: d.id === valor }, d.id === ESPORADICO ? "Esporádico (sin día fijo)" : d.nombre)));
+}
+
+/** Avisa si alguno tiene marcado algo que se borró del Método, y deja sacarlo de una. */
+export function avisoRetirados(app, alumnos, enLaFicha = false) {
+  const conAlgo = alumnos.map((a) => ({ a, suyos: retiradosDelMetodo(marcasDeAlumno(app.estado.marcas, a.id)) })).filter((x) => x.suyos.length > 0);
+  if (conAlgo.length === 0) return null;
+  const nombres = [...new Set(conAlgo.flatMap((x) => x.suyos.map((r) => r.nombre)))];
+  return el("section", { className: "aviso-metodo", "aria-label": "Cambios del Método" },
+    el("div", null,
+      el("p", null, el("strong", null, "Ya no está en el Método: "), nombres.join(" · ")),
+      !enLaFicha && el("p", null, "Lo tenían: ", conAlgo.map(({ a }, i) => [i > 0 && ", ", el("a", { href: `#/${a.id}` }, a.nombre)]))),
+    boton("boton boton--fuerte", enLaFicha ? "Sacarlo de la ficha" : "Sacarlo de las fichas",
+      () => app.cambiar((estado) => sacarRetirados(estado, conAlgo.map((x) => x.a.id)), "Listo, lo saqué")));
 }
 
 // ---------- Pantalla ----------
@@ -51,6 +65,7 @@ export function vistaAlumnos(app) {
       boton("boton", "Preguntar", () => app.abrirPreguntas()),
       boton("boton", ["Backup", faltaBackup && el("span", { className: "pastilla" }, "hacer uno")], () => dialogoBackup(app)),
       boton("boton", "Ajustes", () => abrirAjustes(app))),
+    avisoRetirados(app, app.estado.alumnos.filter((a) => !a.archivado)),
     el("div", { className: "semana" }, DIAS_SEMANA.map((dia) => {
       const fichas = lista(dia);
       return zona(dia, `dia ${dia.id === hoy ? "dia--hoy" : ""}`,

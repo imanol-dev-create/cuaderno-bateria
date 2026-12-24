@@ -1,7 +1,7 @@
 // La ficha del alumno: qué datos tiene y cómo se modifican (SIN pantalla, se prueba con `node --test`).
 
 import { CATALOGO_SEMILLA } from "../data/catalogo-canciones.js";
-import { obtenerEstadoHeredado, resolverAccionMetodo } from "./metodo-helper.js";
+import { obtenerEstadoHeredado, resolverAccionMetodo, retiradosDelMetodo } from "./metodo-helper.js";
 import {
   ahoraLocalISO,
   anioDeNacimiento,
@@ -375,6 +375,16 @@ export function marcarMetodo(estado, alumnoId, pedido) {
     ...[...marcas.values()].map((value) => ({ store: "marcas", op: "put", value })),
     ...[...previas.keys()].filter((ref) => !marcas.has(ref)).map((ref) => ({ store: "marcas", op: "delete", key: `${alumnoId}::${ref}` }))
   ];
+}
+
+/** Saca de las fichas lo que ya no está en el Método. Si venía de un "Todo", queda anotado aparte y el "Todo" sigue. */
+export function sacarRetirados(estado, alumnoIds) {
+  return alumnoIds.flatMap((id) => {
+    const marcas = marcasDeAlumno(estado.marcas, id);
+    return retiradosDelMetodo(marcas).map(({ ref }) => obtenerEstadoHeredado(ref, marcas).estado === "nada"
+      ? { store: "marcas", op: "delete", key: `${id}::${ref}` }
+      : { store: "marcas", op: "put", value: crearMarca(id, ref, "nada") });
+  });
 }
 
 export function crearExtra(alumnoId, titulo, bloque) {

@@ -41,7 +41,12 @@ La clave se consigue en [Google AI Studio](https://aistudio.google.com/apikey) (
 - **Archivo nuevo en `css/`, `data/` o `js/`: sumarlo a `ARCHIVOS` en `index.html`.** GitHub Pages guarda cada archivo 10 minutos; si se mezclan versiones, la app no abre. Hay una prueba que lo controla.
 - **Todo cambio pasa por `app.cambiar`**: de a uno por vez, todo o nada, y con Deshacer.
 - **El Método se marca con clics y no pasa por la IA.** Hubo un chat general que anotaba todo y se sacó: entendía mal los bloques y los números.
-- **Cuando cambia el Método** hay que actualizar `data/metodo-etapas.js`. Lo marcado va por referencia (`shuffle-5`), así que no se pierde. Un ejercicio nuevo no aparece como sabido aunque el bloque estuviera completo: por eso lleva `desde`, con su fecha.
+- **Cuando cambia el Método** (avisa Imanol) se compara con `data/metodo-etapas.js` y se actualiza ese archivo. Lo marcado va por el ID del Método (`r44`), no por el lugar:
+  - *Cambió el orden:* se cambia `n`. Lo marcado sigue.
+  - *Ejercicio nuevo:* va con `desde` y la fecha. No aparece como sabido aunque el bloque estuviera entero.
+  - *Ejercicio borrado:* no se saca de la lista, se le pone `baja` y la fecha. Las fichas que lo tenían muestran "Ya no está en el Método", con un botón para sacarlo.
+  - *Pasó a otro bloque:* quien tenía el bloque viejo con "Todo" pierde esa marca. Hay que pasarla.
+  - *Bombo en semis y Tambor en semis:* ahí el ID sale del lugar (`bombo-f5r3` es frase 5, ritmo 3). Si cambia el orden, hay que mudar las marcas.
 - **"Sin ver" es una marca como las demás:** manda la más cercana al ejercicio (número, después frase, después módulo).
 - **Dos modelos, los dos gratis** (`MODELOS` en `data/reglas-ia.js`): para canciones y datos se prueba primero el más inteligente y, si no contesta o se quedó sin cupo, sigue solo con el liviano. Las preguntas van siempre al liviano. Si Google les cambia el nombre, se cambia ahí.
 - **Las canciones conocidas se corrigen sin IA** (`identificarCancion`): compara contra el catálogo y los repertorios, y aguanta errores de letras. A Google va solo lo que no se reconoce. Sin clave o sin internet, igual se pueden sumar.

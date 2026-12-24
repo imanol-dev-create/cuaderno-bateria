@@ -3,7 +3,7 @@
 
 import { METODO_DATA } from "../data/metodo-etapas.js";
 import { BLOQUES, crearExtra, marcarMetodo, marcasDeAlumno } from "./ficha.js";
-import { bloqueDeModulo, modulosById, obtenerEstadoEfectivo, urlMetodoParaRef, vistoDelModulo } from "./metodo-helper.js";
+import { activos, bloqueDeModulo, modulosById, obtenerEstadoEfectivo, urlMetodoParaRef, vistoDelModulo } from "./metodo-helper.js";
 import { cabezaGrande } from "./ui-ficha.js";
 import { boton, el } from "./utils.js";
 
@@ -21,7 +21,7 @@ export function vistaMarcar(app) {
     el("a", { className: `boton boton-bloque bloque--${b.id}`, href: `#/${a.id}/marcar/${b.id}`, "aria-current": b === bloque ? "page" : null }, b.nombre)));
 
   const categorias = METODO_DATA.categorias
-    .map((c) => ({ nombre: c.nombre, modulos: c.modulos.map((id) => modulosById.get(id)).filter((m) => bloqueDeModulo(m) === bloque.id) }))
+    .map((c) => ({ nombre: c.nombre, modulos: c.modulos.map((id) => modulosById.get(id)).filter((m) => bloqueDeModulo(m) === bloque.id && ejerciciosDe(m).length > 0) }))
     .filter((c) => c.modulos.length > 0);
 
   return el("div", { className: "grande" },
@@ -35,6 +35,8 @@ export function vistaMarcar(app) {
       el("div", { className: "tablero" }, c.modulos.map((m) => tarjeta(app, a, m, marcas))))),
     fueraDelMetodo(app, a, bloque.id, marcas));
 }
+
+const ejerciciosDe = (mod) => activos(mod.items || mod.grupos.flatMap((g) => g.items));
 
 function tarjeta(app, a, mod, marcas) {
   const marcar = (pedido, mensaje) => app.cambiar((estado) => marcarMetodo(estado, a.id, { modulo: mod.id, ...pedido }), mensaje);
@@ -57,9 +59,8 @@ function tarjeta(app, a, mod, marcas) {
       el("div", { className: "pads" }, items.map((it) => unPad(it, grupo, nombre))));
   };
 
-  const activos = (items) => items.filter((it) => !it.baja);
   let cuerpo;
-  if (mod.grupos) cuerpo = el("div", { className: "partes" }, mod.grupos.map((g) => parte(g.nombre, activos(g.items), { alcance: "grupo", grupo: g.n }, g.n)));
+  if (mod.grupos) cuerpo = el("div", { className: "partes" }, mod.grupos.filter((g) => activos(g.items).length > 0).map((g) => parte(g.nombre, activos(g.items), { alcance: "grupo", grupo: g.n }, g.n)));
   else if (mod.bloques?.length > 1) {
     cuerpo = el("div", { className: "partes partes--anchas" }, mod.bloques.map((b, i) =>
       parte(b.nombre, activos(mod.items).filter((it) => it.n >= b.desde && it.n <= b.hasta), { alcance: "bloque", bloqueLista: String(i + 1) })));
@@ -75,7 +76,7 @@ function tarjeta(app, a, mod, marcas) {
       botonTodo(completo, mod.nombre, () => marcar({ alcance: "modulo", estado: completo ? "nada" : "bien" }, completo ? `Borraste todo ${mod.nombre}` : ""))),
     cuerpo,
     el("div", { className: "modulo__pie" },
-      el("a", { className: "modulo__ver", href: urlMetodoParaRef((mod.items || mod.grupos[0].items)[0].ref), target: "_blank", rel: "noopener" }, "Ver en el Método"),
+      el("a", { className: "modulo__ver", href: urlMetodoParaRef(ejerciciosDe(mod)[0].ref), target: "_blank", rel: "noopener" }, "Ver en el Método"),
       visto && boton("modulo__ver", "Aclaraciones", () => {
         conAclaraciones = conAclaraciones === mod.id ? null : mod.id;
         app.pintar();

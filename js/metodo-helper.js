@@ -37,6 +37,9 @@ export function refDeModulo(moduloId) {
   return `modulo-${moduloId}`;
 }
 
+/** Los ejercicios que siguen en el Método. Los que se borraron quedan en la lista con `baja` (la fecha), para poder avisar. */
+export const activos = (items) => items.filter((it) => !it.baja);
+
 /**
  * Devuelve todos los refs de ítems y grupos contenidos dentro de un módulo o grupo,
  * para limpiar marcas sueltas antes de aplicar una marca entera + excepciones.
@@ -46,11 +49,11 @@ export function refsInternasDeModulo(moduloId) {
   if (!mod) return [];
   const refs = [];
   if (mod.tipo === "lista") {
-    for (const it of mod.items) refs.push(it.ref);
+    for (const it of activos(mod.items)) refs.push(it.ref);
   } else if (mod.tipo === "grupos") {
     for (const g of mod.grupos) {
       refs.push(g.ref);
-      for (const it of g.items) refs.push(it.ref);
+      for (const it of activos(g.items)) refs.push(it.ref);
     }
   }
   return refs;
@@ -59,13 +62,14 @@ export function refsInternasDeModulo(moduloId) {
 export function refsInternasDeGrupo(grupoRef) {
   const grupo = gruposByRef.get(grupoRef);
   if (!grupo) return [];
-  return grupo.items.map((it) => it.ref);
+  return activos(grupo.items).map((it) => it.ref);
 }
 
 /**
  * Herencia de estado en 3 niveles (item > grupo > módulo > gris),
  * respetando la regla `desde`: si un ítem nuevo se agregó después de la fecha
  * en que se marcó el módulo/grupo entero, NO queda cubierto por esa marca.
+ * Al revés con `baja`: solo lo cubre una marca de cuando el ejercicio todavía existía.
  * "Sin ver" (`nada`) vale como cualquier otra marca: la más cercana al ítem es la que manda.
  */
 export function obtenerEstadoEfectivo(ref, marcasMap) {
@@ -96,6 +100,7 @@ export function obtenerEstadoHeredado(ref, marcasMap) {
     const marca = marcasMap.get(refSuperior);
     if (!marca || !marca.estado) continue;
     if (item?.desde && !(marca.fecha && marca.fecha >= item.desde)) continue;
+    if (item?.baja && marca.fecha >= item.baja) continue;
     return {
       estado: marca.estado,
       nota: marca.nota || "",
@@ -126,7 +131,6 @@ export function vistoDelModulo(mod, marcasMap) {
     // Una aclaración heredada es del módulo o de la frase entera: no se repite en cada número
     return { ref: item.ref, n: item.n, nombre: item.nombre || "", grupo, estado: ef.estado, nota: ef.heredado ? "" : ef.nota };
   };
-  const activos = (items) => items.filter((it) => !it.baja);
   const resumir = (todos) => {
     const vistos = todos.filter((x) => x.estado !== "nada");
     return {
@@ -154,6 +158,21 @@ export function vistoDelModulo(mod, marcasMap) {
     grupos: grupos ? grupos.filter((g) => g.vistos.length > 0) : null,
     nota: marcasMap.get(refDeModulo(mod.id))?.nota || ""
   };
+}
+
+/** Lo que un alumno tenía marcado y se borró del Método: [{ ref, nombre }]. */
+export function retiradosDelMetodo(marcasMap) {
+  const deBaja = [...itemsByRef.values()]
+    .filter((it) => it.baja && obtenerEstadoEfectivo(it.ref, marcasMap).estado !== "nada")
+    .map((it) => {
+      const mod = moduloOfRef.get(it.ref);
+      return { ref: it.ref, nombre: [mod.nombre, grupoOfRef.get(it.ref)?.nombre, `${mod.unidad} ${it.n}`].filter(Boolean).join(", ") + (it.nombre ? ` (${it.nombre})` : "") };
+    });
+  // Por si alguno se sacó de la lista sin ponerle `baja`
+  const sueltas = [...marcasMap.values()]
+    .filter((m) => m.estado !== "nada" && !m.ref.startsWith("extra-") && !moduloOfRef.has(m.ref))
+    .map((m) => ({ ref: m.ref, nombre: "un ejercicio que se borró" }));
+  return [...deBaja, ...sueltas];
 }
 
 export function nombreModuloConNumero(mod) {
@@ -320,12 +339,12 @@ export function generarResumenParaIA() {
       const bloquesTxt = mod.bloques
         ? " | bloques: " + mod.bloques.map((b, idx) => `${idx + 1}:${b.nombre}(${b.desde}-${b.hasta})`).join(", ")
         : "";
-      const conNombre = mod.items.filter((i) => i.nombre);
+      const conNombre = activos(mod.items).filter((i) => i.nombre);
       let nombresTxt = "";
       if (conNombre.length > 0) {
         nombresTxt = " | ítems: " + conNombre.map((i) => `${i.n}=${i.nombre}${i.detalle ? `[${i.detalle}]` : ""}`).join("; ");
       }
-      lineas.push(`- id="${mod.id}" | ${pref}: ${mod.nombre} | ${mod.items.length} ${mod.unidad}s (1..${mod.items.length})${bloquesTxt} | alias: ${aliases}${nombresTxt}`);
+      lineas.push(`- id="${mod.id}" | ${pref}: ${mod.nombre} | ${activos(mod.items).length} ${mod.unidad}s (1..${activos(mod.items).length})${bloquesTxt} | alias: ${aliases}${nombresTxt}`);
     }
   }
   return lineas.join("\n");

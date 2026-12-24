@@ -184,6 +184,22 @@ small { font-size: 0.95em; font-weight: 400; color: var(--gris); }
 .ficha__datos .boton { font-weight: 800; }
 .chip { padding: 0.45rem 0.95rem; border-radius: 0.7rem; background: var(--suave); font-weight: 600; }
 
+.aviso-metodo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem 1.4rem;
+  padding: 0.8rem 1.2rem 0.95rem;
+  border: 2px dashed var(--tinta);
+  border-radius: 1rem;
+  background: var(--amarillo);
+  font-size: 1.1rem;
+}
+.aviso-metodo > div { flex: 1 1 24rem; display: grid; gap: 0.3rem; }
+.aviso-metodo a { font-weight: 700; }
+.ficha .aviso-metodo { margin: 0 1.8rem 1rem; }
+
 .columnas { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 32rem); gap: 1rem; padding: 0 1.8rem 1.7rem; }
 .columna-doble { display: flex; flex-direction: column; gap: 1.3rem; min-height: 0; }
 .columna-doble .panel { flex: 0 1 auto; }

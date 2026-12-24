@@ -2,7 +2,7 @@
 
 import { BLOQUES, datosQueFaltan, detalleCancion, marcasDeAlumno, NIVELES, nombrarLoQueFalta, textoBateria, textoEdad } from "./ficha.js";
 import { bloqueDeModulo, modulosById, urlMetodoParaRef, vistoDelModulo } from "./metodo-helper.js";
-import { logo } from "./ui-alumnos.js";
+import { avisoRetirados, logo } from "./ui-alumnos.js";
 import { repertorioGrande } from "./ui-canciones.js";
 import { boton, el, enumerar, formatearFecha, nombreDiaPorId } from "./utils.js";
 
@@ -43,6 +43,7 @@ export function vistaFicha(app) {
         el("a", { className: "boton", href: `#/${a.id}/datos` }, "Datos",
           faltan > 0 && el("span", { className: "pastilla" }, `${faltan === 1 ? "falta" : "faltan"}: ${nombrarLoQueFalta(a)}`))),
         el("div", { className: "ficha__datos" }, chipsDeDatos(a).map((t) => el("span", { className: "chip" }, t))))),
+    avisoRetirados(app, [a], true),
     columnas.length > 0 ? el("div", { className: "columnas" }, columnas) : fichaVacia(a));
 }
 

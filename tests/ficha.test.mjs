@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   cambiarDeDia, completarAlumno, completarDatos, crearMarca, datosQueFaltan, edadDe, identificarCancion, limpiarInstrumentos, marcarMetodo, marcasDeAlumno,
-  migrarDesdeV1, nombrarLoQueFalta, partirLista, ponerBateria, ponerCumpleanos, ponerEdad, prepararCambio, sugerirCanciones, sumarCancion, textoBateria
+  migrarDesdeV1, nombrarLoQueFalta, partirLista, ponerBateria, ponerCumpleanos, ponerEdad, prepararCambio, sacarRetirados, sugerirCanciones, sumarCancion, textoBateria
 } from "../js/ficha.js";
-import { bloqueDeModulo, modulosById, vistoDelModulo } from "../js/metodo-helper.js";
+import { bloqueDeModulo, itemsByRef, modulosById, retiradosDelMetodo, vistoDelModulo } from "../js/metodo-helper.js";
 import { formatearFecha, normalizarFecha } from "../js/utils.js";
 
 const alumno = (extra = {}) => completarAlumno({ id: "juana", nombre: "Juana Pérez", dia: "jue", orden: 0, ...extra });
@@ -68,6 +68,39 @@ test("un ejercicio que se agrega al Método después no queda marcado solo", () 
   mod.items.push({ ref: "nuevo-1", n: 7, nombre: "Nuevo", desde: "2999-01-01" });
   assert.deepEqual([ver(e, "inicial").completo, ver(e, "inicial").faltan], [false, [7]]);
   mod.items.pop();
+});
+
+test("si se borra un ejercicio del Método: avisa, se puede sacar, y lo demás sigue marcado", (t) => {
+  const conBaja = (ref, baja) => {
+    const item = itemsByRef.get(ref);
+    item.baja = baja;
+    t.after(() => delete item.baja);
+  };
+  const retirados = (e) => retiradosDelMetodo(marcasDeAlumno(e.marcas, "juana")).map((r) => r.nombre);
+  const antes = marcar([{ modulo: "bombo-y-del-dos", numeros: [2, 3] }, { modulo: "inicial", alcance: "modulo" }]);
+  assert.deepEqual(retirados(antes), []);
+
+  const suelto = modulosById.get("bombo-y-del-dos").items[2];
+  conBaja(suelto.ref, "2099-01-01");
+  conBaja("c6", "2099-01-01");
+  conBaja("c5", "2000-01-01"); // Se borró antes de marcar "Todo": nunca lo vio
+  assert.deepEqual(retirados(antes), ["Inicial, clase 6 (Bombo corrido)", "Bombo en la y del 2, ritmo 3"]);
+  assert.deepEqual(numeros(antes, "bombo-y-del-dos"), [2]);
+
+  // Volver a tocar "Todo" no se lleva el aviso
+  assert.equal(retirados(marcar([{ modulo: "bombo-y-del-dos", alcance: "modulo" }], antes)).length, 2);
+
+  const { ops, deshacer } = prepararCambio(sacarRetirados(antes, ["juana"]), antes);
+  const limpio = aplicar(antes, ops);
+  assert.deepEqual(retirados(limpio), []);
+  assert.deepEqual(numeros(limpio, "bombo-y-del-dos"), [2]);
+  assert.equal(ver(limpio, "inicial").completo, true);
+  assert.equal(retirados(aplicar(limpio, deshacer)).length, 2);
+
+  // Y si se saca de la lista sin avisar, igual lo cuenta
+  const suelta = aplicar(limpio, [{ store: "marcas", op: "put", value: crearMarca("juana", "r99999", "bien") }]);
+  assert.deepEqual(retirados(suelta), ["un ejercicio que se borró"]);
+  assert.deepEqual(retirados(aplicar(suelta, sacarRetirados(suelta, ["juana"]))), []);
 });
 
 test("Deshacer vuelve exactamente a lo anterior", () => {
