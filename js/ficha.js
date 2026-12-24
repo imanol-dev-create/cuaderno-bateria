@@ -408,11 +408,12 @@ export function planificar(acciones, { estado, alumnoActivoId = null, tablas = {
       }
 
       case "metodo": {
-        const mod = buscarModulo(acc.modulo);
+        const simples = simplificarAccionMetodo(acc);
+        const mod = buscarModulo(simples[0]?.modulo ?? acc.modulo);
         if (!mod) return error("No reconocí de qué parte del Método es.");
         const bloque = bloqueDeModulo(mod);
         const aclaracion = texto(acc.notaModulo);
-        const pedidos = simplificarAccionMetodo(acc).filter((x) => x.numeros?.length > 0 || ["modulo", "grupo", "bloque"].includes(x.alcance));
+        const pedidos = simples.filter((x) => x.numeros?.length > 0 || ["modulo", "grupo", "bloque"].includes(x.alcance));
         if (pedidos.length === 0 && !aclaracion) return error(`¿Qué números de ${nombreModuloConNumero(mod)}? Si es entero, decime «todo».`);
 
         for (const pedido of pedidos) {

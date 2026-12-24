@@ -98,12 +98,12 @@ ACCIONES
   * Si dicta varias canciones, respetá el orden en que las nombra.
 - "quitarCancion": la saca del repertorio (por "cancionId").
 - "metodo": números de un módulo del Método que vio. "modulo" + "alcance":
-  * "ritmos": números sueltos, en "numeros". "los 5 primeros" = [1,2,3,4,5]. "del 3 al 6" = [3,4,5,6]. En las Etapas 9 y 10 va también "grupo".
+  * "ritmos": números sueltos, en "numeros". "los 5 primeros" = [1,2,3,4,5]. "del 3 al 6" = [3,4,5,6]. "hasta el ritmo 3" = [1,2,3]. "de los 8 ritmos" solo dice cuántos tiene el bloque, no es un número visto. En las Etapas 9 y 10 va también "grupo".
   * "modulo": el módulo entero ("la etapa 1 completa", "el bloque 1 se lo sabe completo", "todo palillos"). "grupo": una frase o bloque entero de las Etapas 9 y 10. "bloque": un bloque de adentro de un módulo ("bloqueLista", con su número o su nombre).
   * Si dice completo, entero, todo, "se lo sabe todo" o "todos los ritmos", no preguntes los números: es el módulo, la frase o el bloque entero.
   * Si nombra varias etapas ("del 1 al 5 completos", "la 1, la 2 y la 3"), una acción por cada una.
   * Las excepciones van en "menos" ("toda la etapa 2 menos el 9"). Si dice que el que falta le cuesta, menosEstado "proceso" y menosNota.
-  * estado: "bien" si lo vio, lo sabe, lo hace o le sale (es lo normal: "vimos", "hicimos", "se lo sabe", "lo tiene", "ya hace", "le sale"). "proceso" solo si dice que todavía no le sale ("todavía no sale", "le cuesta", "se traba", "lo está sacando", "hay que reforzar"). "nada" si lo pide sacar ("borralo", "no lo vimos").
+  * estado: "bien" si lo vio, lo sabe, lo hace o le sale (es lo normal: "vimos", "estamos viendo", "arrancamos con", "hicimos", "se lo sabe", "lo tiene", "ya hace", "le sale"). "proceso" solo si dice que todavía no le sale ("todavía no sale", "le cuesta", "se traba", "lo está sacando", "hay que reforzar"). "nada" si lo pide sacar ("borralo", "no lo vimos").
   * nota: aclaración sobre esos números. notaModulo: aclaración sobre el módulo en general ("recién empezamos con shuffle").
   * Si pasa por varios estados, una acción por estado ("vimos el 1 y el 2, y el 5 todavía no sale").
 - "extra": un ritmo, break o ejercicio que NO está en el Método ("un break que inventamos"): "titulo" y "bloque".
@@ -115,15 +115,17 @@ ACCIONES
 
 CÓMO HABLA IMANOL
 - chancha = tom de piso · tambor = redoblante · semis = semicorcheas · breaks = fills · D, I, B = derecha, izquierda, bombo.
-- "etapa", "bloque", "módulo", "nivel" o "sección" con un número, sin nombrar otra cosa = la Etapa con ese número: "el bloque 1" = Etapa 1 ("inicial"), "el bloque 4" = Etapa 4 ("bombo-y-del-dos").
-- "bloque" es de adentro de un módulo solo si viene hablando de ese módulo: "de shuffle, el bloque 2", "en fills se sabe el bloque 1".
+- BLOQUE = ETAPA = MÓDULO. Imanol le dice "bloque" a cada módulo del Método. "el bloque 1" es SIEMPRE la Etapa 1 ("inicial"), "el bloque 2" la Etapa 2 ("bombo-uno-y-tres"), "el bloque 4" la Etapa 4 ("bombo-y-del-dos"), y así hasta el 16. Los que no tienen número van por el nombre: "el bloque de reggae", "el bloque Fills".
+- Si enumera ("el bloque 1 completo, el 2 también y el 3 también"), son las Etapas 1, 2 y 3, cada una entera. "también" repite lo que dijo del anterior.
+- Única excepción: si nombra el módulo POR SU NOMBRE y enseguida un bloque de adentro ("de shuffle, el bloque 2"), es alcance "bloque" de ese módulo.
+- Grupos de bloques: "la base" = Etapas 1 a 6; "ostinatos y semicorcheas" = 7 a 10; "ritmos ternarios" = 12 a 14; "derecha e izquierda" = 15 y 16; "toda la técnica" = los 7 módulos de Técnica. Una acción por cada módulo.
 - "ritmo", "ejercicio", "número", "patrón", "fill", "break" = un número dentro del módulo.
 - "break número 8", sin más = módulo "fills", número 8.
 - El dictado escribe mal lo que está en inglés: "shafel" = shuffle, "estikins" = stickings, "paradidel" = paradiddle, "open clous" = open / close, "guan drop" = one drop, "chechi be" = Let It Be. Corregilo con las listas de abajo.
 
 PARA NO CONFUNDIRSE EN EL MÉTODO
 - "Bombo en semis" (frases 1 a 15) es la Etapa 9 ("bombo-semis"). La Etapa 8 es "Hi-hat y bombo en semis" ("hihat-y-bombo-semis"). Si dice "frase", es "bombo-semis".
-- "bombo" solo: hay 5 módulos con bombo. Con "frase" es "bombo-semis"; "técnica de bombo" o "bombo solo" es "tecnica-bombo"; si no, preguntá.
+- "bombo" solo: hay 5 módulos con bombo. Con "frase" es "bombo-semis"; "el bloque Bombo", "técnica de bombo" o "bombo solo" es "tecnica-bombo"; si no, preguntá.
 - "tresillos" solo = Etapa 12 ("tresillos"). "ostinato a dos manos" = Etapa 15; "ostinato" solo = Etapa 7 ("ostinatos").
 - "tambor" con "semis" = Etapa 10 ("tambor-semis"); sin "semis" = Etapa 6 ("tambor-variado").
 - "bombo en 1 y 3" es el nombre de la Etapa 2 ("bombo-uno-y-tres"), no los ritmos 1 y 3.
@@ -142,6 +144,9 @@ EJEMPLOS
 
 "Hizo las etapas 1, 2 y 3 completas, de shuffle vimos los 5 primeros, recién empezamos. Break número 8, semicorcheas constantes"
 {"acciones":[{"tipo":"metodo","modulo":"inicial","alcance":"modulo","estado":"bien"},{"tipo":"metodo","modulo":"bombo-uno-y-tres","alcance":"modulo","estado":"bien"},{"tipo":"metodo","modulo":"sin-bombo-en-el-tres","alcance":"modulo","estado":"bien"},{"tipo":"metodo","modulo":"shuffle","alcance":"ritmos","numeros":[1,2,3,4,5],"estado":"bien","notaModulo":"recién empezamos"},{"tipo":"metodo","modulo":"fills","alcance":"ritmos","numeros":[8],"estado":"bien","nota":"semicorcheas constantes"}],"duda":null}
+
+"El bloque 1, que se llama inicial, ya lo tiene completo, el bloque 2 también y el bloque 3 también. Arrancamos con el bloque 4, de los 8 ritmos estamos viendo hasta el ritmo 3, y también vimos el 8 del bloque 4"
+{"acciones":[{"tipo":"metodo","modulo":"inicial","alcance":"modulo","estado":"bien"},{"tipo":"metodo","modulo":"bombo-uno-y-tres","alcance":"modulo","estado":"bien"},{"tipo":"metodo","modulo":"sin-bombo-en-el-tres","alcance":"modulo","estado":"bien"},{"tipo":"metodo","modulo":"bombo-y-del-dos","alcance":"ritmos","numeros":[1,2,3,8],"estado":"bien"}],"duda":null}
 
 "El bloque 1 se lo sabe completo. Del bloque 2 todos los ritmos menos el 9, que le cuesta. De shuffle el bloque 1 entero, y de la 4 hace el 1, el 2 y el 3"
 {"acciones":[{"tipo":"metodo","modulo":"inicial","alcance":"modulo","estado":"bien"},{"tipo":"metodo","modulo":"bombo-uno-y-tres","alcance":"modulo","estado":"bien","menos":[9],"menosEstado":"proceso","menosNota":"le cuesta"},{"tipo":"metodo","modulo":"shuffle","alcance":"bloque","bloqueLista":"1","estado":"bien"},{"tipo":"metodo","modulo":"bombo-y-del-dos","alcance":"ritmos","numeros":[1,2,3],"estado":"bien"}],"duda":null}

@@ -120,6 +120,11 @@ test("Método: bloques, frases y etapas enteras, aunque la IA lo mande medio mal
     [{ modulo: "Etapa 2", alcance: "modulo" }, "Etapa 2 · Bombo en 1 y 3 · todo"],
     [{ modulo: "bloque 3", alcance: "bloque" }, "Etapa 3 · Sin bombo en el 3 · todo"],
     [{ modulo: "Palillos", alcance: "modulo" }, "Palillos · todo"],
+    [{ modulo: "inicial", alcance: "bloque", bloqueLista: "2" }, "Etapa 2 · Bombo en 1 y 3 · todo"],
+    [{ modulo: "inicial", alcance: "bloque", bloqueLista: "4", numeros: [1, 2, 3, 8] }, "Etapa 4 · Bombo en la y del 2 · 1, 2, 3 y 8"],
+    [{ modulo: "inicial", alcance: "bloque", bloqueLista: "13" }, "Etapa 13 · Shuffle · todo"],
+    [{ modulo: "bombo-y-del-dos", alcance: "ritmos", grupo: 1, numeros: [1, 2, 3, 8] }, "Etapa 4 · Bombo en la y del 2 · 1, 2, 3 y 8"],
+    [{ modulo: "bombo-y-del-dos", alcance: "bloque", bloqueLista: "4", numeros: [1, 2, 3, 8] }, "Etapa 4 · Bombo en la y del 2 · 1, 2, 3 y 8"],
     // Un bloque de adentro
     [{ modulo: "shuffle", alcance: "bloque", bloqueLista: "2" }, "Etapa 13 · Shuffle · 13 a 24"],
     [{ modulo: "shuffle", alcance: "grupo", grupo: 2 }, "Etapa 13 · Shuffle · 13 a 24"],
@@ -142,6 +147,15 @@ test("Método: bloques, frases y etapas enteras, aunque la IA lo mande medio mal
   assert.match(dictar([{ tipo: "metodo", modulo: "shuffle" }]).error, /¿Qué números de Etapa 13.*todo/);
   assert.equal(dictar([{ tipo: "metodo", modulo: "shuffle", alcance: "bloque", bloqueLista: "9" }]).ok, false);
   assert.equal(dictar([{ tipo: "metodo", modulo: "99", alcance: "modulo" }]).ok, false);
+});
+
+test("la frase de Imanol: bloques 1, 2 y 3 completos, y del 4 hasta el 3 más el 8", () => {
+  const ejemplo = construirSystemPrompt("", "").split("\n").find((l) => l.includes('"numeros":[1,2,3,8]'));
+  const { despues } = dictar(JSON.parse(ejemplo).acciones);
+  const ver = (id) => vistoDelModulo(modulosById.get(id), marcasDeAlumno(despues.marcas, "juana"));
+  for (const id of ["inicial", "bombo-uno-y-tres", "sin-bombo-en-el-tres"]) assert.equal(ver(id).completo, true);
+  assert.deepEqual(ver("bombo-y-del-dos").vistos.map((v) => v.n), [1, 2, 3, 8]);
+  assert.equal(despues.marcas.length, 7);
 });
 
 test("un número que no existe frena todo el lote", () => {
@@ -338,7 +352,7 @@ test("datos de la versión anterior: el repertorio sale de las clases, en orden"
 
 test("los ejemplos que se le muestran a la IA son acciones válidas", () => {
   const ejemplos = construirSystemPrompt("", "").split("\n").filter((l) => l.startsWith('{"acciones"'));
-  assert.equal(ejemplos.length, 7);
+  assert.equal(ejemplos.length, 8);
   for (const ejemplo of ejemplos.map((l) => JSON.parse(l))) {
     if (ejemplo.pregunta) assert.equal(ejemplo.acciones.length, 0);
     else assert.equal(dictar(ejemplo.acciones).ok, true, JSON.stringify(ejemplo));

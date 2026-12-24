@@ -191,7 +191,11 @@ export function simplificarAccionMetodo(accion) {
 
   const pideParte = accion.alcance === "bloque" || accion.alcance === "grupo" || (cual !== null && !numeros && accion.alcance !== "modulo");
   if (!pideParte) return [base];
-  if (partes.length === 0) return [{ ...base, alcance: numeros ? "ritmos" : "modulo" }];
+  if (partes.length === 0) {
+    // "el bloque 1 completo, el 2 también": si la IA lo toma como el bloque 2 de adentro de la Etapa 1, que no tiene, es la Etapa 2
+    const otro = mod.num && cual !== null ? buscarModulo(String(cual)) : null;
+    return [{ ...base, modulo: (otro || mod).id, alcance: numeros ? "ritmos" : "modulo", grupo: null, bloqueLista: null }];
+  }
 
   // "las frases 1, 2 y 3": los números son de las frases o de los bloques, no de los ritmos
   const elegidas = cual !== null ? [cual] : numeros || [];
