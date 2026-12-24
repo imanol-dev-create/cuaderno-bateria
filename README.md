@@ -24,7 +24,7 @@ La clave se consigue en [Google AI Studio](https://aistudio.google.com/apikey) (
 | --- | --- |
 | `index.html` | La página, el logo y la lista de archivos que se refrescan al abrir |
 | `css/styles.css` | Todo lo visual. Un color por bloque: repertorio rosado, breaks amarillo |
-| `data/reglas-ia.js` | Modelo de Google, qué puede anotar la IA y cómo habla Imanol |
+| `data/reglas-ia.js` | Modelos de Google, qué puede anotar la IA y cómo habla Imanol |
 | `data/metodo-etapas.js` | Los 32 módulos y 675 ejercicios del Método |
 | `data/catalogo-canciones.js` | Canciones conocidas, para escribir bien los títulos |
 | `js/ficha.js` | Qué es una ficha y cómo cambia. Valida todo lo dictado |
@@ -41,6 +41,8 @@ La clave se consigue en [Google AI Studio](https://aistudio.google.com/apikey) (
 - **Todo cambio pasa por `app.cambiar`**: de a uno por vez, todo o nada, y con Deshacer.
 - **El alumno queda fijo al mandar lo dictado.** Se guarda en ese, aunque después se abra otro. Al guardar se calcula de nuevo sobre los datos de ese momento.
 - **"Sin ver" es una marca como las demás:** manda la más cercana al ejercicio (número, después frase, después módulo).
+- **Dos modelos, los dos gratis:** para anotar se prueba primero el más inteligente y, si no contesta o se quedó sin cupo, sigue solo con el liviano (`MODELOS_PARA_ANOTAR`). Si Google les cambia el nombre, se cambia ahí.
+- **Si la IA nombra un módulo sin decir qué parte, manda lo que se dictó** (`dicho` en `planificar`): si dijo "completo" o "todo", es entero. Solo se pregunta si de verdad no se sabe.
 - **Anotar y contestar son dos consultas separadas** (`interpretar` y `responder` en `js/ia.js`). La primera solo avisa que es una pregunta; así, lo que se cambie para contestar no afecta lo que se anota.
 - **Edad y cumpleaños son un solo dato** (`ponerEdad` y `ponerCumpleanos` en `js/ficha.js`): con el día y la edad sale el año, y la edad se calcula siempre a la fecha de hoy.
 - **Qué va a Google:** al anotar, lo dictado, los nombres y días de los alumnos y las canciones del abierto (`construirContexto`). Al preguntar, todo lo que dicen las fichas (`describirFichas`). Imanol decidió que se puede mandar todo.

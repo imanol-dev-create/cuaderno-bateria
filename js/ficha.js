@@ -53,6 +53,10 @@ export const DATOS = [
   { id: "nivelInicial", nombre: "Con qué nivel llegó", corto: "nivel con que llegó", pregunta: "¿Desde cero? ¿Ya tocaba?" }
 ];
 
+// Cómo pide la IA lo del Método, y a qué equivale en `resolverAccionMetodo`
+const ALCANCE_METODO = { metodoCompleto: "modulo", metodoParte: "bloque" };
+const dijoTodo = (texto) => /\b(tod[oa]s?|enter[oa]s?|complet\w*|terminad\w*)\b/.test(normalizarTexto(texto));
+
 const TEXTO_ESTADO = { bien: "Visto", proceso: "Todavía no sale", nada: "Sin ver" };
 
 // ---------- Datos de un alumno ----------
@@ -292,8 +296,9 @@ function describirMarcas({ modulo, marcas }) {
  * Valida un lote de acciones (todo o nada) SIN guardar.
  * Todo va a `alumnoActivoId`, salvo que el lote cree o abra a otro alumno (lo que sigue es de ese)
  * o que una acción traiga su propio `alumnoId`.
+ * `dicho` es lo que se dictó: si la IA nombra un módulo sin decir qué parte, ahí se ve si era entero.
  */
-export function planificar(acciones, { estado, alumnoActivoId = null, tablas = { alumnos: {}, canciones: {} } }) {
+export function planificar(acciones, { estado, alumnoActivoId = null, tablas = { alumnos: {}, canciones: {} }, dicho = "" }) {
   if (!Array.isArray(acciones) || acciones.length === 0) return { ok: false, error: "No entendí qué anotar." };
 
   const alumnos = new Map(estado.alumnos.map((a) => [a.id, clonar(a)]));
@@ -310,7 +315,9 @@ export function planificar(acciones, { estado, alumnoActivoId = null, tablas = {
   const texto = (v) => String(v ?? "").trim();
   const error = (mensaje) => ({ ok: false, error: mensaje });
 
-  for (const acc of acciones) {
+  for (const original of acciones) {
+    const alcance = ALCANCE_METODO[original?.tipo];
+    const acc = alcance ? { ...original, tipo: "metodo", alcance } : original;
     if (!acc || !ACCIONES_VALIDAS.includes(acc.tipo)) return error("No entendí qué anotar.");
     const al = buscarAlumno(acc.alumnoId);
     if (acc.alumnoId && !al && acc.tipo !== "crearAlumno") return error("No encontré a ese alumno.");
@@ -414,6 +421,7 @@ export function planificar(acciones, { estado, alumnoActivoId = null, tablas = {
         const bloque = bloqueDeModulo(mod);
         const aclaracion = texto(acc.notaModulo);
         const pedidos = simples.filter((x) => x.numeros?.length > 0 || ["modulo", "grupo", "bloque"].includes(x.alcance));
+        if (pedidos.length === 0 && dijoTodo(dicho)) pedidos.push({ ...acc, modulo: mod.id, alcance: "modulo" });
         if (pedidos.length === 0 && !aclaracion) return error(`¿Qué números de ${nombreModuloConNumero(mod)}? Si es entero, decime «todo».`);
 
         for (const pedido of pedidos) {

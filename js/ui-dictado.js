@@ -93,6 +93,8 @@ export function iniciarBarra(app) {
     const plan = planear(mia, res.acciones);
     if (!plan.ok) {
       mia.duda = plan.error;
+      // La pregunta la hizo la app: hay que contársela a la IA, o no entiende la respuesta
+      mia.turnos.at(-1).ia = JSON.stringify({ acciones: [], duda: plan.error });
       mostrar("duda");
       return;
     }
@@ -114,7 +116,9 @@ export function iniciarBarra(app) {
     else app.avisar(res.error);
   }
 
-  const planear = (c, acciones) => planificar(acciones, { estado: app.estado, alumnoActivoId: c.alumnoId, tablas: c.tablas });
+  const planear = (c, acciones) => planificar(acciones, {
+    estado: app.estado, alumnoActivoId: c.alumnoId, tablas: c.tablas, dicho: c.turnos.map((t) => t.profesor).join(" ")
+  });
 
   async function guardar() {
     const mia = charla;

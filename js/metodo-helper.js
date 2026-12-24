@@ -177,6 +177,8 @@ export function buscarModulo(texto) {
     (numero ? m.num === Number(numero[1]) : t && [m.nombre, ...(m.alias || [])].some((n) => normalizarTexto(n) === t))) || null;
 }
 
+const numeroEn = (texto) => parseInt(String(texto).replace(/\D+/g, ""), 10);
+
 /**
  * Deja lo pedido en su forma más simple, aunque venga medio mal: "el bloque 1" de una etapa que no tiene bloques
  * es la etapa entera, y "las frases 1 y 2" son dos pedidos. Devuelve una lista.
@@ -186,11 +188,14 @@ export function simplificarAccionMetodo(accion) {
   if (!mod) return [];
   const numeros = accion.numeros?.length > 0 ? accion.numeros : null;
   const partes = mod.tipo === "grupos" ? mod.grupos : mod.bloques || [];
-  const cual = accion.grupo ?? accion.bloqueLista ?? null;
+  const cual = accion.parte ?? accion.grupo ?? accion.bloqueLista ?? null;
   const base = { ...accion, modulo: mod.id };
 
+  // "Completo", pero con solo algunos números: valen los números
+  if (accion.alcance === "modulo" && numeros && mod.items && numeros.length < mod.items.length) return [{ ...base, alcance: "ritmos" }];
+
   const pideParte = accion.alcance === "bloque" || accion.alcance === "grupo" || (cual !== null && !numeros && accion.alcance !== "modulo");
-  if (!pideParte) return [base];
+  if (!pideParte) return [mod.grupos && cual !== null ? { ...base, grupo: numeroEn(cual) } : base];
   if (partes.length === 0) {
     // "el bloque 1 completo, el 2 también": si la IA lo toma como el bloque 2 de adentro de la Etapa 1, que no tiene, es la Etapa 2
     const otro = mod.num && cual !== null ? buscarModulo(String(cual)) : null;
@@ -200,7 +205,7 @@ export function simplificarAccionMetodo(accion) {
   // "las frases 1, 2 y 3": los números son de las frases o de los bloques, no de los ritmos
   const elegidas = cual !== null ? [cual] : numeros || [];
   return elegidas.map((x) => (mod.tipo === "grupos"
-    ? { ...base, alcance: "grupo", grupo: parseInt(String(x).replace(/\D+/g, ""), 10), numeros: null }
+    ? { ...base, alcance: "grupo", grupo: numeroEn(x), numeros: null }
     : { ...base, alcance: "bloque", bloqueLista: String(x), grupo: null, numeros: null }));
 }
 

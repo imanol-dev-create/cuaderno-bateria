@@ -125,6 +125,13 @@ test("Método: bloques, frases y etapas enteras, aunque la IA lo mande medio mal
     [{ modulo: "inicial", alcance: "bloque", bloqueLista: "13" }, "Etapa 13 · Shuffle · todo"],
     [{ modulo: "bombo-y-del-dos", alcance: "ritmos", grupo: 1, numeros: [1, 2, 3, 8] }, "Etapa 4 · Bombo en la y del 2 · 1, 2, 3 y 8"],
     [{ modulo: "bombo-y-del-dos", alcance: "bloque", bloqueLista: "4", numeros: [1, 2, 3, 8] }, "Etapa 4 · Bombo en la y del 2 · 1, 2, 3 y 8"],
+    // Como lo pide la IA ahora
+    [{ tipo: "metodoCompleto", modulo: "inicial" }, "Etapa 1 · Inicial · todo"],
+    [{ tipo: "metodoCompleto", modulo: "bombo-y-del-dos", numeros: [1, 2, 3, 8] }, "Etapa 4 · Bombo en la y del 2 · 1, 2, 3 y 8"],
+    [{ tipo: "metodoCompleto", modulo: "bombo-y-del-dos", numeros: [1, 2, 3, 4, 5, 6, 7, 8] }, "Etapa 4 · Bombo en la y del 2 · todo"],
+    [{ tipo: "metodoParte", modulo: "shuffle", parte: "2" }, "Etapa 13 · Shuffle · 13 a 24"],
+    [{ tipo: "metodoParte", modulo: "bombo-semis", parte: "frase 3" }, "Etapa 9 · Bombo en semis · Frase 3 · todo"],
+    [{ modulo: "bombo-semis", parte: "3", numeros: [1, 2] }, "Etapa 9 · Bombo en semis · Frase 3 · 1 y 2"],
     // Un bloque de adentro
     [{ modulo: "shuffle", alcance: "bloque", bloqueLista: "2" }, "Etapa 13 · Shuffle · 13 a 24"],
     [{ modulo: "shuffle", alcance: "grupo", grupo: 2 }, "Etapa 13 · Shuffle · 13 a 24"],
@@ -143,6 +150,11 @@ test("Método: bloques, frases y etapas enteras, aunque la IA lo mande medio mal
     if (espera instanceof RegExp) assert.match(sale, espera, JSON.stringify(accion));
     else assert.equal(sale, espera, JSON.stringify(accion));
   }
+  // Si la IA se olvida de decir que era entero, alcanza con lo que dictó
+  const dicho = "El bloque 1 inicial ya lo tiene completo, el bloque dos también está completo";
+  const olvido = dictar([{ tipo: "metodo", modulo: "inicial" }, { tipo: "metodo", modulo: "bombo-uno-y-tres", numeros: [] }], undefined, { dicho });
+  assert.deepEqual(olvido.plan.renglones.map((x) => x.texto), ["Etapa 1 · Inicial · todo", "Etapa 2 · Bombo en 1 y 3 · todo"]);
+  assert.equal(dictar([{ tipo: "metodo", modulo: "shuffle" }], undefined, { dicho: "vimos algo de shuffle, todavía le cuesta" }).ok, false);
   // Lo que no se puede saber, se pregunta
   assert.match(dictar([{ tipo: "metodo", modulo: "shuffle" }]).error, /¿Qué números de Etapa 13.*todo/);
   assert.equal(dictar([{ tipo: "metodo", modulo: "shuffle", alcance: "bloque", bloqueLista: "9" }]).ok, false);

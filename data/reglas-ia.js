@@ -1,13 +1,18 @@
-// Todo lo que la IA sabe: qué modelo se usa, qué puede anotar y cómo habla Imanol.
-// Si Google cambia el nombre del modelo gratuito, solo se cambia GEMINI_MODEL.
+// Todo lo que la IA sabe: qué modelos se usan, qué puede anotar y cómo habla Imanol.
 
-export const GEMINI_MODEL = "gemini-3.5-flash-lite";
+// Se prueban en orden: si el primero no contesta o se le terminó el cupo gratis del día, sigue el otro.
+// `piensa` es cuánto razona antes de contestar (el liviano, de fábrica, casi nada). Los dos son gratis.
+const LIVIANO = { id: "gemini-3.5-flash-lite", piensa: "medium" };
+export const MODELOS_PARA_ANOTAR = [{ id: "gemini-helium", piensa: "low" }, LIVIANO];
+export const MODELOS_PARA_CONTESTAR = [LIVIANO];
 export const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 
 export const ACCIONES_VALIDAS = [
   "cancion",
   "quitarCancion",
+  "metodoCompleto",
   "metodo",
+  "metodoParte",
   "extra",
   "dato",
   "nota",
@@ -42,11 +47,9 @@ export const GEMINI_RESPONSE_SCHEMA = {
           fecha: opcional("STRING", { description: "'hoy', AAAA-MM o AAAA. Vacío si no se sabe." }),
           posicion: opcional("INTEGER", { description: "Lugar en el orden del repertorio, empezando en 1." }),
 
-          // metodo
+          // metodoCompleto, metodo, metodoParte
           modulo: opcional("STRING", { description: "id exacto del módulo del Método." }),
-          alcance: opcional("STRING", { enum: ["ritmos", "grupo", "bloque", "modulo"] }),
-          grupo: opcional("INTEGER", { description: "Número de frase (Etapa 9) o de bloque (Etapa 10)." }),
-          bloqueLista: opcional("STRING", { description: "Nombre o número del bloque dentro de un módulo de lista." }),
+          parte: opcional("STRING", { description: "Número o nombre de una frase o de un bloque de adentro del módulo." }),
           numeros,
           estado,
           menos: numeros,
@@ -97,11 +100,11 @@ ACCIONES
   * posicion: solo si dice en qué lugar va ("la primera que tocó fue...", "va antes de Flaca").
   * Si dicta varias canciones, respetá el orden en que las nombra.
 - "quitarCancion": la saca del repertorio (por "cancionId").
-- "metodo": números de un módulo del Método que vio. "modulo" + "alcance":
-  * "ritmos": números sueltos, en "numeros". "los 5 primeros" = [1,2,3,4,5]. "del 3 al 6" = [3,4,5,6]. "hasta el ritmo 3" = [1,2,3]. "de los 8 ritmos" solo dice cuántos tiene el bloque, no es un número visto. En las Etapas 9 y 10 va también "grupo".
-  * "modulo": el módulo entero ("la etapa 1 completa", "el bloque 1 se lo sabe completo", "todo palillos"). "grupo": una frase o bloque entero de las Etapas 9 y 10. "bloque": un bloque de adentro de un módulo ("bloqueLista", con su número o su nombre).
-  * Si dice completo, entero, todo, "se lo sabe todo" o "todos los ritmos", no preguntes los números: es el módulo, la frase o el bloque entero.
-  * Si nombra varias etapas ("del 1 al 5 completos", "la 1, la 2 y la 3"), una acción por cada una.
+- Lo que vio del Método va en una de estas tres, siempre con "modulo" y "estado":
+  * "metodoCompleto": el módulo ENTERO. Es esta si dice completo, entero, todo, terminado o "se lo sabe" sin nombrar números ("el bloque 1 ya lo tiene completo", "la etapa 2 también", "todo palillos"). Nunca preguntes los números de algo que dijo que está completo.
+  * "metodo": números sueltos, en "numeros". "los 5 primeros" = [1,2,3,4,5]. "del 3 al 6" = [3,4,5,6]. "hasta el ritmo 3" = [1,2,3]. "de los 8 ritmos" solo dice cuántos tiene el bloque, no es un número visto. En las Etapas 9 y 10 va también la frase o el bloque, en "parte".
+  * "metodoParte": una frase o un bloque de adentro, entero, en "parte" ("de bombo en semis, la frase 3 entera", "de shuffle, el bloque 2").
+  * Una acción por módulo. "del 1 al 5 completos" son cinco "metodoCompleto".
   * Las excepciones van en "menos" ("toda la etapa 2 menos el 9"). Si dice que el que falta le cuesta, menosEstado "proceso" y menosNota.
   * estado: "bien" si lo vio, lo sabe, lo hace o le sale (es lo normal: "vimos", "estamos viendo", "arrancamos con", "hicimos", "se lo sabe", "lo tiene", "ya hace", "le sale"). "proceso" solo si dice que todavía no le sale ("todavía no sale", "le cuesta", "se traba", "lo está sacando", "hay que reforzar"). "nada" si lo pide sacar ("borralo", "no lo vimos").
   * nota: aclaración sobre esos números. notaModulo: aclaración sobre el módulo en general ("recién empezamos con shuffle").
@@ -114,10 +117,11 @@ ACCIONES
 - "moverAlumno": cambia de día o pasa a esporádico, en "dia". "abrirAlumno": solo quiere ver esa ficha ("abrime a Lucas").
 
 CÓMO HABLA IMANOL
+- Habla de corrido y el dictado casi no pone puntos, o los pone mal, y a veces escribe los números con letras. Guiate por el sentido: "el bloque 3 también arrancamos a ver cosas del bloque cuatro" son dos cosas, el 3 también está completo, y del 4 empezaron a ver algo. Ignorá los "eh", "bueno" y las palabras que se coló mal el micrófono.
 - chancha = tom de piso · tambor = redoblante · semis = semicorcheas · breaks = fills · D, I, B = derecha, izquierda, bombo.
 - BLOQUE = ETAPA = MÓDULO. Imanol le dice "bloque" a cada módulo del Método. "el bloque 1" es SIEMPRE la Etapa 1 ("inicial"), "el bloque 2" la Etapa 2 ("bombo-uno-y-tres"), "el bloque 4" la Etapa 4 ("bombo-y-del-dos"), y así hasta el 16. Los que no tienen número van por el nombre: "el bloque de reggae", "el bloque Fills".
 - Si enumera ("el bloque 1 completo, el 2 también y el 3 también"), son las Etapas 1, 2 y 3, cada una entera. "también" repite lo que dijo del anterior.
-- Única excepción: si nombra el módulo POR SU NOMBRE y enseguida un bloque de adentro ("de shuffle, el bloque 2"), es alcance "bloque" de ese módulo.
+- Única excepción: si nombra el módulo POR SU NOMBRE y enseguida un bloque de adentro ("de shuffle, el bloque 2"), es "metodoParte" de ese módulo.
 - Grupos de bloques: "la base" = Etapas 1 a 6; "ostinatos y semicorcheas" = 7 a 10; "ritmos ternarios" = 12 a 14; "derecha e izquierda" = 15 y 16; "toda la técnica" = los 7 módulos de Técnica. Una acción por cada módulo.
 - "ritmo", "ejercicio", "número", "patrón", "fill", "break" = un número dentro del módulo.
 - "break número 8", sin más = módulo "fills", número 8.
@@ -137,19 +141,19 @@ PARA NO CONFUNDIRSE EN EL MÉTODO
 
 EJEMPLOS
 "Sumale Persiana americana, vimos solo la primera parte. De la etapa 4 arrancamos el 5 y todavía no sale. En palillos ya hace el 3 y 1, pero se apura"
-{"acciones":[{"tipo":"cancion","titulo":"Persiana americana","nivel":1,"nota":"solo la primera parte","fecha":"hoy"},{"tipo":"metodo","modulo":"bombo-y-del-dos","alcance":"ritmos","numeros":[5],"estado":"proceso"},{"tipo":"metodo","modulo":"palillos","alcance":"ritmos","numeros":[8],"estado":"bien","nota":"se apura"}],"duda":null}
+{"acciones":[{"tipo":"cancion","titulo":"Persiana americana","nivel":1,"nota":"solo la primera parte","fecha":"hoy"},{"tipo":"metodo","modulo":"bombo-y-del-dos","numeros":[5],"estado":"proceso"},{"tipo":"metodo","modulo":"palillos","numeros":[8],"estado":"bien","nota":"se apura"}],"duda":null}
 
 "El repertorio en orden: Seven Nation Army, Flaca, y De música ligera que la tiene re clara"
 {"acciones":[{"tipo":"cancion","titulo":"Seven Nation Army"},{"tipo":"cancion","titulo":"Flaca"},{"tipo":"cancion","titulo":"De música ligera","nivel":4}],"duda":null}
 
 "Hizo las etapas 1, 2 y 3 completas, de shuffle vimos los 5 primeros, recién empezamos. Break número 8, semicorcheas constantes"
-{"acciones":[{"tipo":"metodo","modulo":"inicial","alcance":"modulo","estado":"bien"},{"tipo":"metodo","modulo":"bombo-uno-y-tres","alcance":"modulo","estado":"bien"},{"tipo":"metodo","modulo":"sin-bombo-en-el-tres","alcance":"modulo","estado":"bien"},{"tipo":"metodo","modulo":"shuffle","alcance":"ritmos","numeros":[1,2,3,4,5],"estado":"bien","notaModulo":"recién empezamos"},{"tipo":"metodo","modulo":"fills","alcance":"ritmos","numeros":[8],"estado":"bien","nota":"semicorcheas constantes"}],"duda":null}
+{"acciones":[{"tipo":"metodoCompleto","modulo":"inicial","estado":"bien"},{"tipo":"metodoCompleto","modulo":"bombo-uno-y-tres","estado":"bien"},{"tipo":"metodoCompleto","modulo":"sin-bombo-en-el-tres","estado":"bien"},{"tipo":"metodo","modulo":"shuffle","numeros":[1,2,3,4,5],"estado":"bien","notaModulo":"recién empezamos"},{"tipo":"metodo","modulo":"fills","numeros":[8],"estado":"bien","nota":"semicorcheas constantes"}],"duda":null}
 
-"El bloque 1, que se llama inicial, ya lo tiene completo, el bloque 2 también y el bloque 3 también. Arrancamos con el bloque 4, de los 8 ritmos estamos viendo hasta el ritmo 3, y también vimos el 8 del bloque 4"
-{"acciones":[{"tipo":"metodo","modulo":"inicial","alcance":"modulo","estado":"bien"},{"tipo":"metodo","modulo":"bombo-uno-y-tres","alcance":"modulo","estado":"bien"},{"tipo":"metodo","modulo":"sin-bombo-en-el-tres","alcance":"modulo","estado":"bien"},{"tipo":"metodo","modulo":"bombo-y-del-dos","alcance":"ritmos","numeros":[1,2,3,8],"estado":"bien"}],"duda":null}
+"Bueno eh. El paso lo de los ritmos de este alumno. El bloque 1 inicial ya lo tiene completo, el bloque dos también está completo. El bloque 3 también arrancamos a ver cosas del bloque cuatro. Eh vimos hasta el ritmo 3 y del bloque cuatro también vimos al ritmo 8."
+{"acciones":[{"tipo":"metodoCompleto","modulo":"inicial","estado":"bien"},{"tipo":"metodoCompleto","modulo":"bombo-uno-y-tres","estado":"bien"},{"tipo":"metodoCompleto","modulo":"sin-bombo-en-el-tres","estado":"bien"},{"tipo":"metodo","modulo":"bombo-y-del-dos","numeros":[1,2,3,8],"estado":"bien"}],"duda":null}
 
 "El bloque 1 se lo sabe completo. Del bloque 2 todos los ritmos menos el 9, que le cuesta. De shuffle el bloque 1 entero, y de la 4 hace el 1, el 2 y el 3"
-{"acciones":[{"tipo":"metodo","modulo":"inicial","alcance":"modulo","estado":"bien"},{"tipo":"metodo","modulo":"bombo-uno-y-tres","alcance":"modulo","estado":"bien","menos":[9],"menosEstado":"proceso","menosNota":"le cuesta"},{"tipo":"metodo","modulo":"shuffle","alcance":"bloque","bloqueLista":"1","estado":"bien"},{"tipo":"metodo","modulo":"bombo-y-del-dos","alcance":"ritmos","numeros":[1,2,3],"estado":"bien"}],"duda":null}
+{"acciones":[{"tipo":"metodoCompleto","modulo":"inicial","estado":"bien"},{"tipo":"metodoCompleto","modulo":"bombo-uno-y-tres","estado":"bien","menos":[9],"menosEstado":"proceso","menosNota":"le cuesta"},{"tipo":"metodoParte","modulo":"shuffle","parte":"1","estado":"bien"},{"tipo":"metodo","modulo":"bombo-y-del-dos","numeros":[1,2,3],"estado":"bien"}],"duda":null}
 
 "Alumno nuevo, Bruno, los martes. Empezó en agosto del 25, tiene batería electrónica, una Alesis, y me pidió Enter Sandman"
 {"acciones":[{"tipo":"crearAlumno","nombre":"Bruno","dia":"mar"},{"tipo":"dato","campo":"primeraClase","valor":"2025-08"},{"tipo":"dato","campo":"bateria","valor":"electronica","nota":"una Alesis"},{"tipo":"pedido","titulo":"Enter Sandman"}],"duda":null}

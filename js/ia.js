@@ -4,7 +4,7 @@
 
 import { CATALOGO_SEMILLA } from "../data/catalogo-canciones.js";
 import {
-  GEMINI_API_BASE, GEMINI_MODEL, GEMINI_RESPONSE_SCHEMA, construirPromptPreguntas, construirSystemPrompt
+  construirPromptPreguntas, construirSystemPrompt, GEMINI_API_BASE, GEMINI_RESPONSE_SCHEMA, MODELOS_PARA_ANOTAR, MODELOS_PARA_CONTESTAR
 } from "../data/reglas-ia.js";
 import {
   datosQueFaltan, detalleCancion, edadDe, faltaTipoDeBateria, marcasDeAlumno, NIVELES, nombrarLoQueFalta, textoBateria, textoEdad
@@ -199,11 +199,11 @@ export function describirFichas({ estado, alumnoActivoId }) {
 
 // ---------- Consultas ----------
 
-async function pedir(apiKey, cuerpo, limiteMs) {
+async function pedir(apiKey, modelo, cuerpo, limiteMs) {
   const control = new AbortController();
   const reloj = setTimeout(() => control.abort(), limiteMs);
   try {
-    const resp = await fetch(`${GEMINI_API_BASE}/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey.trim())}`, {
+    const resp = await fetch(`${GEMINI_API_BASE}/${modelo}:generateContent?key=${encodeURIComponent(apiKey.trim())}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(cuerpo),
@@ -226,36 +226,42 @@ function explicarError(resp) {
   if (demoro) return "Google tardó demasiado en contestar. Probá de nuevo.";
   if (status === 0) return "No hay conexión a internet.";
   if (status === 429) return "Se llegó al límite gratis de Google por ahora. Esperá un minuto; si sigue igual, vuelve mañana.";
-  if (status === 404) return `Google ya no tiene el modelo "${GEMINI_MODEL}". Avisale a Claude para cambiarlo.`;
+  if (status === 404) return "Google cambió el modelo que usa el chat. Avisale a Claude para actualizarlo.";
   if (claveRechazada(resp)) return "Google no aceptó la clave. Revisala en Ajustes.";
   if (status === 400) return `Google no aceptó el pedido. Pasale este mensaje a Claude: ${datos?.error?.message || "error 400"}`;
   return `Google está con problemas (error ${status}). Probá de nuevo en un rato.`;
 }
 
-/** Hace la consulta y reintenta una vez si Google tuvo un problema. Devuelve { ok, texto } o { ok: false, error }. */
-async function consultar(apiKey, instruccionesDeUso, turnos, generationConfig = {}) {
-  const cuerpo = {
-    systemInstruction: { parts: [{ text: instruccionesDeUso }] },
-    contents: turnos.flatMap((t) => [
-      { role: "user", parts: [{ text: t.profesor }] },
-      ...(t.ia ? [{ role: "model", parts: [{ text: t.ia }] }] : [])
-    ]),
-    generationConfig
-  };
+/**
+ * Le pregunta al primer modelo y, si no puede contestar (sin cupo, saturado, lento), al siguiente.
+ * Devuelve { ok, texto } o { ok: false, error }.
+ */
+async function consultar(apiKey, modelos, instruccionesDeUso, turnos, formato = {}) {
+  const contents = turnos.flatMap((t) => [
+    { role: "user", parts: [{ text: t.profesor }] },
+    ...(t.ia ? [{ role: "model", parts: [{ text: t.ia }] }] : [])
+  ]);
+  const cuerpo = (generationConfig) => ({ systemInstruction: { parts: [{ text: instruccionesDeUso }] }, contents, generationConfig });
+  const leer = (resp) => (resp.datos?.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || "").join("").trim();
 
-  let resp = await pedir(apiKey, cuerpo, 30000);
+  const ultimo = modelos.at(-1);
+  let resp;
+  for (const { id, piensa } of modelos) {
+    const completo = cuerpo({ ...formato, thinkingConfig: { thinkingLevel: piensa } });
+    resp = await pedir(apiKey, id, completo, id === ultimo.id ? 30000 : 12000);
+    if (resp.ok && leer(resp)) return { ok: true, texto: leer(resp) };
+    // Sin internet o con la clave mal no tiene sentido probar otro (un 403 puede ser solo de ese modelo)
+    if ((resp.status === 0 && !resp.demoro) || (claveRechazada(resp) && resp.status !== 403)) break;
+  }
+
   if (resp.status === 500 || resp.status === 503) {
     await new Promise((r) => setTimeout(r, 2000));
-    resp = await pedir(apiKey, cuerpo, 30000);
-  }
-  if (resp.status === 400 && generationConfig.responseSchema && !claveRechazada(resp)) {
+    resp = await pedir(apiKey, ultimo.id, cuerpo({ ...formato, thinkingConfig: { thinkingLevel: ultimo.piensa } }), 30000);
+  } else if (resp.status === 400 && !claveRechazada(resp)) {
     // Si Google rechaza el formato pedido, los ejemplos de las instrucciones alcanzan para que conteste bien
-    cuerpo.generationConfig = { ...generationConfig, responseSchema: undefined };
-    resp = await pedir(apiKey, cuerpo, 30000);
+    resp = await pedir(apiKey, ultimo.id, cuerpo({ responseMimeType: formato.responseMimeType }), 30000);
   }
-  if (!resp.ok) return { ok: false, error: explicarError(resp) };
-  const partes = resp.datos?.candidates?.[0]?.content?.parts || [];
-  return { ok: true, texto: partes.filter((p) => !p.thought).map((p) => p.text || "").join("").trim() };
+  return resp.ok ? { ok: true, texto: leer(resp) } : { ok: false, error: explicarError(resp) };
 }
 
 /**
@@ -268,7 +274,7 @@ export async function interpretar({ apiKey, texto, charla = [], estado, alumnoAc
   const contexto = construirContexto({ estado, alumnoActivoId });
   const turnos = [...charla, { profesor: texto }].map((t, i) =>
     (i === 0 ? { ...t, profesor: `${contexto.texto}\n\nIMANOL DICE:\n${t.profesor}` } : t));
-  const resp = await consultar(apiKey, obtenerInstrucciones(), turnos, {
+  const resp = await consultar(apiKey, MODELOS_PARA_ANOTAR, obtenerInstrucciones(), turnos, {
     responseMimeType: "application/json",
     responseSchema: GEMINI_RESPONSE_SCHEMA
   });
@@ -287,7 +293,7 @@ export async function interpretar({ apiKey, texto, charla = [], estado, alumnoAc
 /** previas: [{ profesor, ia }] con las preguntas anteriores, para entender "¿y los martes?". */
 export async function responder({ apiKey, pregunta, previas = [], estado, alumnoActivoId }) {
   const instruccionesDeUso = construirPromptPreguntas(generarResumenParaIA(), describirFichas({ estado, alumnoActivoId }));
-  const resp = await consultar(apiKey, instruccionesDeUso, [...previas, { profesor: pregunta }]);
+  const resp = await consultar(apiKey, MODELOS_PARA_CONTESTAR, instruccionesDeUso, [...previas, { profesor: pregunta }]);
   if (!resp.ok) return resp;
   const respuesta = resp.texto.replaceAll("**", "");
   return respuesta ? { ok: true, respuesta } : { ok: false, error: "No pude contestar eso. Probá preguntarlo de otra forma." };
@@ -296,6 +302,6 @@ export async function responder({ apiKey, pregunta, previas = [], estado, alumno
 /** Una sola llamada mínima, para el botón "Probar" de Ajustes. */
 export async function probarConexion(apiKey) {
   if (!apiKey?.trim()) return { ok: false, mensaje: "Pegá primero la clave." };
-  const resp = await pedir(apiKey, { contents: [{ role: "user", parts: [{ text: "Respondé: OK" }] }] }, 15000);
+  const resp = await pedir(apiKey, MODELOS_PARA_CONTESTAR[0].id, { contents: [{ role: "user", parts: [{ text: "Respondé: OK" }] }] }, 15000);
   return resp.ok ? { ok: true, mensaje: "Funciona. Ya podés dictar." } : { ok: false, mensaje: explicarError(resp) };
 }
