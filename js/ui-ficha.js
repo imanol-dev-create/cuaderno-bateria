@@ -51,10 +51,10 @@ function barraDelDia(app, a) {
   const compas = app.delDia(a.dia);
   return el("nav", { className: "barra-dia", "aria-label": "Alumnos" },
     el("a", { href: "#/", "aria-label": "Todos los alumnos" }, logo("barra-dia__logo")),
-    el("a", { className: "boton boton--fuerte", href: "#/" }, "Todos los alumnos"),
+    el("a", { className: "boton", href: "#/" }, "Todos los alumnos"),
     el("strong", null, a.archivado ? "Archivado" : nombreDiaPorId(a.dia)),
     !a.archivado && el("div", { className: `barra-dia__alumnos ${compas.length > 8 ? "barra-dia__alumnos--muchos" : ""}` }, compas.map((x) =>
-      el("a", { className: `boton ${x.id === a.id ? "boton--listo" : ""}`, href: `#/${x.id}`, "aria-current": x.id === a.id ? "page" : null }, x.nombre))),
+      el("a", { className: "boton", href: `#/${x.id}`, "aria-current": x.id === a.id ? "page" : null }, x.nombre))),
     boton("boton barra-dia__preguntar", "Preguntar", () => app.abrirPreguntas()));
 }
 

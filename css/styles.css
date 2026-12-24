@@ -250,13 +250,23 @@ h1 {
 .barra-dia__logo { display: block; width: 2.1rem; height: auto; }
 .barra-dia strong { margin-left: 0.7rem; font-size: 1.3rem; font-weight: 800; }
 .barra-dia__alumnos { flex: 1; display: flex; flex-wrap: wrap; gap: 0.6rem 0.55rem; }
+.barra-dia__alumnos [aria-current] { --cara: var(--tinta); --luz: linear-gradient(transparent, transparent); color: #fff; }
 .barra-dia__alumnos--muchos { gap: 0.6rem 0.42rem; }
 .barra-dia__alumnos--muchos .boton { padding-inline: 0.68rem; font-size: 1.08rem; font-stretch: 86%; }
 .barra-dia__preguntar { margin-left: auto; }
 
 .ficha__cabeza { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.8rem 2.2rem; padding: 0.85rem 1.8rem 0.9rem; }
-.ficha__cabeza h1 { font-size: clamp(3.4rem, 5.9vw, 7rem); line-height: 0.95; }
-.ficha__cabeza .nombre-largo { font-size: clamp(2.7rem, 4.2vw, 5rem); }
+/* El nombre va en negro: los colores ya son de los bloques, y el amarillo es "hoy" y "falta un dato" */
+.ficha__cabeza h1 {
+  --canto: #b4add6;
+  color: var(--tinta);
+  font-size: clamp(3.4rem, 6.2vw, 7.4rem);
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  -webkit-text-stroke: 0;
+  text-shadow: 0 0.014em var(--canto), 0 0.028em var(--canto), 0 0.042em var(--canto), 0 0.056em var(--canto), 0 0.07em var(--canto), 0 0.084em var(--canto), 0 0.098em var(--canto), 0 0.112em var(--canto);
+}
+.ficha__cabeza .nombre-largo { font-size: clamp(2.8rem, 4.5vw, 5.4rem); }
 .ficha__derecha { flex: 1 1 34rem; display: grid; gap: 0.85rem; }
 .ficha__datos { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.65rem; }
 .ficha__datos:empty { display: none; }
