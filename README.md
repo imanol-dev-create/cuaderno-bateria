@@ -11,7 +11,7 @@ Está publicada en <https://imanol-dev-create.github.io/cuaderno-bateria/>. No c
 - **Dictar:** abrir un alumno, tocar *Dictar*, hablar y tocar *Listo*. Muestra lo que entendió y recién guarda al tocar *Guardar*. También se puede escribir.
 - **Corregir a mano:** tocar el título de una columna la abre en grande, y ahí está *Editar*.
 - **Los números** abren ese ejercicio en el Método. Con borde punteado: todavía no sale.
-- **Fijos y esporádicos:** se arrastran de un lugar al otro en *Todos los alumnos*.
+- **Cambiar a alguien de día**, o pasarlo a esporádico: en *Todos los alumnos*, arrastrarlo o tocar las flechitas.
 - **Backup:** las fichas viven solo en ese navegador. El backup es un archivo con todo; acepta también los de la versión anterior.
 
 La clave se consigue en [Google AI Studio](https://aistudio.google.com/apikey) (sin tarjeta) y se pega en *Ajustes*.

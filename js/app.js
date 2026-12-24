@@ -213,6 +213,8 @@ async function iniciar() {
     cerrarDialogo();
     pintar();
   });
+  // Si quedó abierta de un día para el otro, al volver marca el día que corresponde
+  document.addEventListener("visibilitychange", () => !document.hidden && app.ruta.vista === "alumnos" && pintar());
   iniciarDetectorPestanaDuplicada(() => ($("aviso-pestana").hidden = false));
   pintar();
   pedirPersistencia();

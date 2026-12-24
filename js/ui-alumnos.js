@@ -6,7 +6,6 @@ import { descargarBackup, escribirLS, leerLS, LS_KEYS, restaurarBackup, validarB
 import { boton, clonar, diaDeHoy, DIAS_SEMANA, diasDesde, el, ESPORADICO, normalizarTexto, TODOS_LOS_DIAS } from "./utils.js";
 
 let busqueda = "";
-let arrastrado = null;
 
 export function logo(className) {
   const svg = document.getElementById("logo").content.firstElementChild.cloneNode(true);
@@ -28,34 +27,11 @@ export function vistaAlumnos(app) {
   const dias = diasDesde(leerLS(LS_KEYS.ULTIMO_BACKUP) || "");
   const faltaBackup = app.estado.alumnos.length > 0 && (dias === null || dias >= 7);
 
-  const ficha = (a) => el("a", {
-    className: "alumno", href: `#/${a.id}`, draggable: "true",
-    onDragstart: (ev) => {
-      arrastrado = a.id;
-      ev.dataTransfer.effectAllowed = "move";
-      ev.dataTransfer.setData("text/plain", a.nombre);
-    },
-    onDragend: () => (arrastrado = null)
-  }, a.nombre);
+  const ficha = (a) => el("div", { className: "alumno", dataset: { id: a.id }, onPointerdown: (ev) => empezarArrastre(app, a, ev) },
+    enlace(a),
+    boton("alumno__mover", iconoMover(), () => dialogoMover(app, a), { "aria-label": `Cambiar de día a ${a.nombre}`, title: "Cambiar de día" }));
 
-  const zona = (dia, className, ...hijos) => el("section", {
-    className, "aria-label": dia.nombre,
-    onDragover: (ev) => {
-      if (!arrastrado) return;
-      ev.preventDefault();
-      ev.currentTarget.classList.add("zona--encima");
-    },
-    onDragleave: (ev) => {
-      if (!ev.currentTarget.contains(ev.relatedTarget)) ev.currentTarget.classList.remove("zona--encima");
-    },
-    onDrop: (ev) => {
-      ev.preventDefault();
-      ev.currentTarget.classList.remove("zona--encima");
-      const sobre = ev.target.closest(".alumno");
-      const antesDe = [...ev.currentTarget.querySelectorAll(".alumno")].indexOf(sobre);
-      if (arrastrado) mover(app, arrastrado, dia, antesDe);
-    }
-  }, ...hijos);
+  const zona = (dia, className, ...hijos) => el("section", { className, "aria-label": dia.nombre, dataset: { dia: dia.id } }, ...hijos);
 
   const lista = (dia) => app.delDia(dia.id).filter(coincide).map(ficha);
   const esporadicos = TODOS_LOS_DIAS.at(-1);
@@ -81,20 +57,91 @@ export function vistaAlumnos(app) {
         fichas.length > 0 ? fichas : el("p", { className: "dia__vacio" }, busqueda ? "Ninguno" : "Sin alumnos fijos"));
     })),
     zona(esporadicos, "esporadicos",
-      el("div", { className: "esporadicos__cabeza" }, el("h2", null, esporadicos.nombre), el("span", null, "Arrastralo a un día y pasa a ser fijo")),
+      el("div", { className: "esporadicos__cabeza" }, el("h2", null, esporadicos.nombre), el("span", null, "Para cambiar a alguien de día, arrastralo o tocá las flechitas")),
       el("div", { className: "esporadicos__lista" }, lista(esporadicos))),
     archivados.length > 0 && el("details", { className: "archivados", open: Boolean(busqueda) },
       el("summary", null, `Archivados (${archivados.length})`),
-      el("div", { className: "esporadicos__lista" }, archivados.map((a) => el("a", { className: "alumno", href: `#/${a.id}` }, a.nombre)))));
+      el("div", { className: "esporadicos__lista" }, archivados.map((a) => el("div", { className: "alumno" }, enlace(a))))));
 }
 
-function mover(app, id, dia, antesDe) {
+const enlace = (a) => el("a", { href: `#/${a.id}`, draggable: "false" }, a.nombre);
+const iconoMover = () => document.getElementById("icono-mover").content.firstElementChild.cloneNode(true);
+
+/**
+ * Arrastre propio, solo con el mouse. No se usa el del navegador porque Edge puede tener activado
+ * abrir en otra pestaña los enlaces que se arrastran.
+ */
+function empezarArrastre(app, a, inicio) {
+  if (inicio.button !== 0 || inicio.pointerType === "touch" || inicio.target.closest("button")) return;
+  const tarjeta = inicio.currentTarget;
+  const control = new AbortController();
+  const escuchar = (evento, fn) => addEventListener(evento, fn, { signal: control.signal });
+  let copia = null;
+  let zona = null;
+
+  const marcar = (nueva) => {
+    zona?.classList.remove("zona--encima");
+    zona = nueva;
+    zona?.classList.add("zona--encima");
+  };
+  const terminar = () => {
+    control.abort();
+    marcar(null);
+    copia?.remove();
+    tarjeta.classList.remove("alumno--moviendo");
+  };
+
+  escuchar("pointermove", (ev) => {
+    const dx = ev.clientX - inicio.clientX;
+    const dy = ev.clientY - inicio.clientY;
+    if (!copia) {
+      if (Math.hypot(dx, dy) < 8) return; // Todavía puede ser un clic
+      const { left, top, width } = tarjeta.getBoundingClientRect();
+      copia = tarjeta.cloneNode(true);
+      copia.classList.add("alumno--copia");
+      Object.assign(copia.style, { left: `${left}px`, top: `${top}px`, width: `${width}px` });
+      document.body.append(copia);
+      tarjeta.classList.add("alumno--moviendo");
+    }
+    copia.style.transform = `translate(${dx}px, ${dy}px) rotate(-2deg)`;
+    marcar(document.elementFromPoint(ev.clientX, ev.clientY)?.closest("[data-dia]") || null);
+  });
+  escuchar("pointerup", (ev) => {
+    const destino = zona;
+    const sobre = document.elementFromPoint(ev.clientX, ev.clientY)?.closest(".alumno");
+    const movio = Boolean(copia);
+    terminar();
+    if (!movio) return;
+    // Soltar no tiene que contar como un clic que abre la ficha
+    const frenar = (clic) => clic.preventDefault();
+    addEventListener("click", frenar, { capture: true, once: true });
+    setTimeout(() => removeEventListener("click", frenar, true));
+    if (!destino) return;
+    mover(app, a.id, TODOS_LOS_DIAS.find((d) => d.id === destino.dataset.dia), sobre?.dataset.id);
+  });
+  escuchar("pointercancel", terminar);
+  escuchar("keydown", (ev) => ev.key === "Escape" && terminar());
+}
+
+function dialogoMover(app, a) {
+  app.abrirDialogo(`¿A qué día pasa ${a.nombre}?`, el("div", { className: "elegir-dia" }, TODOS_LOS_DIAS.map((d) => {
+    const actual = d.id === a.dia;
+    return boton(`boton ${actual ? "boton--listo" : ""}`, d.id === ESPORADICO ? "Esporádico" : d.nombre, () => {
+      app.cerrarDialogo();
+      if (!actual) mover(app, a.id, d);
+    }, { "aria-current": actual ? "true" : null, "data-primero": actual });
+  })));
+}
+
+/** Lo pasa a ese día: antes del alumno `antesDe`, o al final si no se indica. */
+function mover(app, id, dia, antesDe = null) {
   const alumno = app.alumno(id);
   const mismoDia = alumno.dia === dia.id;
   const mensaje = mismoDia ? "" : `${alumno.nombre} ${dia.id === ESPORADICO ? "pasa a esporádico" : `pasa al ${dia.nombre.toLowerCase()}`}`;
   app.cambiar(() => {
     const orden = app.delDia(dia.id);
-    const lugar = antesDe === -1 ? orden.length : antesDe;
+    const encontrado = orden.findIndex((a) => a.id === antesDe);
+    const lugar = encontrado === -1 ? orden.length : encontrado;
     const antes = orden.slice(0, lugar).filter((a) => a.id !== id);
     const despues = orden.slice(lugar).filter((a) => a.id !== id);
     return [...antes, app.alumno(id), ...despues].map((a, i) => ({ store: "alumnos", op: "put", value: { ...clonar(a), dia: dia.id, orden: i } }));
