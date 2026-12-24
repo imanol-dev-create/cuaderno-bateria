@@ -12,7 +12,6 @@ const STORES = ["alumnos", "marcas"];
 
 export const LS_KEYS = {
   API_KEY: "cuaderno_api_key",
-  BORRADOR: "cuaderno_borrador",
   ULTIMO_BACKUP: "cuaderno_ultimo_backup"
 };
 
@@ -32,24 +31,8 @@ export function escribirLS(clave, valor) {
   try {
     localStorage.setItem(clave, String(valor));
   } catch {
-    // Sin localStorage la app igual funciona: solo no recuerda la clave ni los borradores
+    // Sin localStorage la app igual funciona: solo no recuerda la clave
   }
-}
-
-/** Lo que quedó sin enviar en la barra, uno por alumno ("" = sin alumno abierto). */
-export function leerBorradores() {
-  const crudo = leerLS(LS_KEYS.BORRADOR);
-  try {
-    const data = JSON.parse(crudo);
-    if (data && typeof data === "object" && !Array.isArray(data)) return data;
-  } catch {
-    // Formato viejo: un solo texto suelto
-  }
-  return crudo ? { "": crudo } : {};
-}
-
-export function guardarBorradores(borradores) {
-  escribirLS(LS_KEYS.BORRADOR, JSON.stringify(borradores));
 }
 
 // ---------- Navegador ----------

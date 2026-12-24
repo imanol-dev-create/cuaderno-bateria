@@ -1,10 +1,15 @@
 // Pantalla "Datos" de un alumno: lo que falta está en amarillo, con la pregunta para hacerle.
 // Se escribe encima y se guarda solo. Con Enter pasa a la siguiente pregunta que falta.
 
-import { DATOS, datosQueFaltan, identificarCancion, limpiarInstrumentos, ponerBateria, ponerCumpleanos, ponerEdad, textoEdad } from "./ficha.js";
+import { microfonoPara } from "./dictado.js";
+import {
+  cambiarDeDia, completarDatos, DATOS, datosQueFaltan, identificarCancion, limpiarInstrumentos, ponerBateria, ponerCumpleanos, ponerEdad, textoEdad
+} from "./ficha.js";
+import { leerDatos } from "./ia.js";
+import { leerLS, LS_KEYS } from "./storage.js";
 import { selectorDeDia } from "./ui-alumnos.js";
 import { cabezaGrande } from "./ui-ficha.js";
-import { boton, el, formatearFecha, generarId, normalizarFecha, normalizarTexto } from "./utils.js";
+import { boton, clonar, el, enumerar, formatearFecha, generarId, normalizarFecha, normalizarTexto } from "./utils.js";
 
 export function vistaDatos(app) {
   const a = app.alumno();
@@ -68,11 +73,12 @@ export function vistaDatos(app) {
 
   const dia = tarjeta("Día", false, selectorDeDia(a.dia, {
     className: "dato__campo", "aria-label": "Día", "data-foco": "dia",
-    onChange: (ev) => app.anotar(a.id, [{ tipo: "moverAlumno", dia: ev.target.value }], "Guardado")
+    onChange: (ev) => app.editarAlumno(a.id, (x) => cambiarDeDia(x, ev.target.value, app.estado.alumnos), "Guardado")
   }));
 
   return el("div", { className: "grande" },
     cabezaGrande(app, a, "Datos"),
+    faltan.length > 0 && todoJunto(app, a),
     el("div", { className: "datos" },
       nombre, dia, DATOS.map((d) => (d.id === "bateria" ? campoBateria(d) : campoDeTexto(d)))),
     el("div", { className: "datos-listas" },
@@ -90,6 +96,40 @@ export function vistaDatos(app) {
       boton("boton boton--peligro", "Eliminar alumno", () => app.confirmar(
         `¿Eliminar a ${a.nombre}?`, "Se borra su ficha completa. Si solo dejó de venir, conviene archivarlo: no aparece en la semana, pero no se pierde nada.",
         "Eliminar", () => eliminar(app, a)))));
+}
+
+/** Contar todo de una, hablando o escribiendo, y que se llenen los casilleros. */
+function todoJunto(app, a) {
+  const campo = el("input", {
+    type: "text", className: "campo", placeholder: "Contá todo junto: tiene 12 años, cumple el 14 de marzo, batería electrónica...", "aria-label": "Contar los datos todos juntos",
+    "data-foco": "todo-junto", autocomplete: "off"
+  });
+  const micro = microfonoPara(campo, (mensaje) => app.avisar(mensaje));
+  const enviar = el("button", { type: "submit", className: "boton boton--fuerte" }, "Completar");
+  return el("form", {
+    className: "todo-junto",
+    onSubmit: async (ev) => {
+      ev.preventDefault();
+      await micro.terminar();
+      const dicho = campo.value.trim();
+      if (!dicho || enviar.disabled) return;
+      enviar.disabled = true;
+      enviar.textContent = "Un segundo...";
+      const res = await leerDatos({ apiKey: leerLS(LS_KEYS.API_KEY), dicho });
+      enviar.disabled = false;
+      enviar.textContent = "Completar";
+      if (res.faltaClave) app.abrirAjustes(res.error);
+      else if (!res.ok) app.avisar(res.error);
+      if (!res.ok) return;
+      const listo = completarDatos(clonar(app.alumno(a.id)), res.datos, app.estado.alumnos);
+      if (listo.length === 0) {
+        app.avisar("No encontré ningún dato en eso.");
+        return;
+      }
+      campo.value = "";
+      app.editarAlumno(a.id, (x) => completarDatos(x, res.datos, app.estado.alumnos), `Completé: ${enumerar(listo)}`);
+    }
+  }, campo, micro.boton, enviar);
 }
 
 function irALaSiguiente(ev) {

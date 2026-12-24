@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { completarAlumno, planificar } from "../js/ficha.js";
-import { construirContexto, describirFichas } from "../js/ia.js";
+import { completarAlumno, crearExtra, marcarMetodo, prepararCambio } from "../js/ficha.js";
+import { describirFichas } from "../js/ia.js";
 import { leerCumpleanos, minutosDe } from "../js/utils.js";
 
 const alumnos = [
@@ -14,18 +14,16 @@ const alumnos = [
   completarAlumno({ id: "l", nombre: "Lucas Gómez", dia: "esporadico", orden: 0, repertorio: [{ id: "2", titulo: "Flaca" }, { id: "3", titulo: "Creep" }] }),
   completarAlumno({ id: "a", nombre: "Ana Ruiz", dia: "lun", orden: 0, archivado: true, repertorio: [{ id: "4", titulo: "Flaca" }] })
 ];
-const { plan } = planificar([
-  { tipo: "metodo", modulo: "inicial", alcance: "modulo" },
-  { tipo: "metodo", modulo: "bombo-uno-y-tres", alcance: "modulo", menos: [9] },
-  { tipo: "metodo", modulo: "shuffle", numeros: [1, 2], notaModulo: "recién empezamos" },
-  { tipo: "metodo", modulo: "shuffle", numeros: [5], estado: "proceso" },
-  { tipo: "metodo", modulo: "bombo-semis", alcance: "grupo", grupo: 3 },
-  { tipo: "extra", titulo: "Break de la murga", bloque: "breaks" }
-], { estado: { alumnos, marcas: [] }, alumnoActivoId: "j" });
-const estado = {
-  alumnos: alumnos.map((a) => plan.ops.find((o) => o.store === "alumnos" && o.value.id === a.id)?.value || a),
-  marcas: plan.ops.filter((o) => o.store === "marcas").map((o) => o.value)
-};
+alumnos[0].aclaraciones.shuffle = "recién empezamos";
+let estado = { alumnos, marcas: [{ ...crearExtra("j", "Break de la murga", "breaks") }] };
+for (const pedido of [
+  { modulo: "inicial", alcance: "modulo" }, { modulo: "bombo-uno-y-tres", alcance: "modulo" }, { modulo: "bombo-uno-y-tres", numeros: [9], estado: "nada" },
+  { modulo: "shuffle", numeros: [1, 2] }, { modulo: "shuffle", numeros: [5], estado: "proceso" }, { modulo: "bombo-semis", alcance: "grupo", grupo: 3 }
+]) {
+  const { ops } = prepararCambio(marcarMetodo(estado, "j", { alcance: "ritmos", estado: "bien", ...pedido }), estado);
+  const quedan = estado.marcas.filter((m) => !ops.some((o) => (o.key || o.value.key) === m.key));
+  estado = { alumnos, marcas: [...quedan, ...ops.filter((o) => o.op === "put").map((o) => o.value)] };
+}
 const texto = describirFichas({ estado, alumnoActivoId: "j" });
 
 test("los totales van contados y sin archivados", () => {
@@ -63,7 +61,6 @@ test("cumpleaños: empieza por el que viene, por mes y con los años que cumple"
 });
 
 test("los nombres van completos, para distinguir a dos que se llaman igual", () => {
-  assert.match(construirContexto({ estado, alumnoActivoId: "j" }).texto, /ALUMNO ABIERTO: a1, Juana Pérez[^]*a2: Lucas Gómez \(esporádico\)/);
   assert.ok(texto.includes("## Lucas Gómez (esporádico)") && texto.includes("Cumpleaños: 14 de marzo"));
 });
 

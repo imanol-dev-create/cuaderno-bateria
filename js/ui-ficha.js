@@ -1,22 +1,10 @@
-// La ficha de un alumno (columnas) y cada bloque en grande, donde también se puede corregir a mano.
+// La ficha de un alumno (columnas) y cada bloque en grande. Acá se mira; se marca en ui-marcar.js.
 
-import { BLOQUES, datosQueFaltan, detalleCancion, identificarCancion, marcasDeAlumno, NIVELES, nombrarLoQueFalta, textoBateria, textoEdad } from "./ficha.js";
-import { bloqueDeModulo, modulosById, obtenerEstadoEfectivo, urlMetodoParaRef, vistoDelModulo } from "./metodo-helper.js";
+import { BLOQUES, datosQueFaltan, detalleCancion, marcasDeAlumno, NIVELES, nombrarLoQueFalta, textoBateria, textoEdad } from "./ficha.js";
+import { bloqueDeModulo, modulosById, urlMetodoParaRef, vistoDelModulo } from "./metodo-helper.js";
 import { logo } from "./ui-alumnos.js";
-import { boton, el, enumerar, formatearFecha, nombreDiaPorId, normalizarFecha } from "./utils.js";
-
-const EJEMPLOS = [
-  "El repertorio en orden: Seven Nation Army, Flaca y De música ligera, que ya le sale bien",
-  "Hizo las etapas 1, 2 y 3 completas, y de shuffle los 5 primeros",
-  "Break número 8, semicorcheas constantes",
-  "Arrancó en marzo de 2024, tiene batería y pidió Enter Sandman"
-];
-
-// Qué se está editando en la vista grande: { alumnoId, id } de una canción o un módulo
-let editando = null;
-let sumandoModulo = false;
-
-const esMayuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+import { repertorioGrande } from "./ui-canciones.js";
+import { boton, el, enumerar, formatearFecha, nombreDiaPorId } from "./utils.js";
 
 /** Todo lo que hay para mostrar en un bloque del Método: módulos vistos y ejercicios propios. */
 function contenidoDelMetodo(app, alumno, bloque) {
@@ -27,15 +15,13 @@ function contenidoDelMetodo(app, alumno, bloque) {
     .filter(Boolean)
     .map((v) => ({ ...v, nota: alumno.aclaraciones[v.mod.id] || v.nota }));
   const extras = [...marcas.values()].filter((m) => m.ref.startsWith("extra-") && m.bloque === bloque);
-  return { marcas, modulos, extras, vacio: modulos.length + extras.length === 0 };
+  return { modulos, extras, vacio: modulos.length + extras.length === 0 };
 }
 
 // ---------- Ficha ----------
 
 export function vistaFicha(app) {
   const a = app.alumno();
-  editando = null;
-  sumandoModulo = false;
   const faltan = datosQueFaltan(a).length;
   const paneles = BLOQUES.map(({ id }) => (id === "repertorio" ? panelRepertorio(a) : panelMetodo(app, a, id)));
   const [repertorio, ritmos, breaks, estilos, tecnica] = paneles;
@@ -51,10 +37,12 @@ export function vistaFicha(app) {
     barraDelDia(app, a),
     el("header", { className: "ficha__cabeza" },
       el("h1", { className: a.nombre.length > 14 ? "nombre-largo" : "" }, a.nombre),
-      el("div", { className: "ficha__datos" },
-        chipsDeDatos(a).map((t) => el("span", { className: "chip" }, t)),
+      el("div", { className: "ficha__derecha" }, el("div", { className: "ficha__datos" },
+        el("a", { className: "boton boton--fuerte", href: `#/${a.id}/marcar` }, "Marcar lo que sabe"),
+        el("a", { className: "boton boton-bloque bloque--repertorio", href: `#/${a.id}/repertorio` }, "Canciones"),
         el("a", { className: "boton", href: `#/${a.id}/datos` }, "Datos",
-          faltan > 0 && el("span", { className: "pastilla" }, `${faltan === 1 ? "falta" : "faltan"}: ${nombrarLoQueFalta(a)}`)))),
+          faltan > 0 && el("span", { className: "pastilla" }, `${faltan === 1 ? "falta" : "faltan"}: ${nombrarLoQueFalta(a)}`))),
+        el("div", { className: "ficha__datos" }, chipsDeDatos(a).map((t) => el("span", { className: "chip" }, t))))),
     columnas.length > 0 ? el("div", { className: "columnas" }, columnas) : fichaVacia(a));
 }
 
@@ -65,7 +53,8 @@ function barraDelDia(app, a) {
     el("a", { className: "boton boton--fuerte", href: "#/" }, "Todos los alumnos"),
     el("strong", null, a.archivado ? "Archivado" : nombreDiaPorId(a.dia)),
     !a.archivado && el("div", { className: "barra-dia__alumnos" }, compas.map((x) =>
-      el("a", { className: `boton ${x.id === a.id ? "boton--listo" : ""}`, href: `#/${x.id}`, "aria-current": x.id === a.id ? "page" : null }, x.nombre))));
+      el("a", { className: `boton ${x.id === a.id ? "boton--listo" : ""}`, href: `#/${x.id}`, "aria-current": x.id === a.id ? "page" : null }, x.nombre))),
+    boton("boton barra-dia__preguntar", "Preguntar", () => app.abrirPreguntas()));
 }
 
 function chipsDeDatos(a) {
@@ -80,12 +69,11 @@ function chipsDeDatos(a) {
 }
 
 function fichaVacia(a) {
+  const paso = (href, className, titulo, texto) => el("a", { className: `paso ${className}`, href }, el("h2", null, titulo), el("p", null, texto));
   return el("section", { className: "ficha-vacia" },
-    el("h2", null, `Contame qué sabe hacer ${a.nombre}`),
-    el("p", null, "Tocá Dictar y decilo como te salga, todo junto o de a partes. Por ejemplo:"),
-    el("ul", null, EJEMPLOS.map((t) => el("li", null, `«${t}»`))),
-    el("p", null, "O cargalo a mano:"),
-    el("div", { className: "ficha-vacia__bloques" }, BLOQUES.map((b) => el("a", { className: `boton boton-bloque bloque--${b.id}`, href: `#/${a.id}/${b.id}` }, b.nombre))));
+    paso(`#/${a.id}/marcar`, "bloque--ritmos", "Marcar lo que sabe", "Todo el Método para tildar con clics"),
+    paso(`#/${a.id}/repertorio`, "bloque--repertorio", "Canciones", "De a una, o muchas juntas escritas o dictadas"),
+    paso(`#/${a.id}/datos`, "bloque--datos", "Datos", "Las preguntas para hacerle, en amarillo"));
 }
 
 function panel(a, bloque, cuantos, ...contenido) {
@@ -125,12 +113,11 @@ function iconoAgrandar() {
 
 // ---------- Tarjeta de un módulo del Método ----------
 
-function cabezaModulo(mod, insignia, ...acciones) {
+function cabezaModulo(mod, insignia) {
   return el("div", { className: "modulo__cabeza" },
     mod.num && el("span", { className: "modulo__etapa", title: `Etapa ${mod.num}` }, mod.num),
     el("h3", null, mod.nombre),
-    insignia && el("span", { className: "insignia" }, insignia),
-    ...acciones);
+    insignia && el("span", { className: "insignia" }, insignia));
 }
 
 function pad(v) {
@@ -179,7 +166,7 @@ function insigniaDe(v) {
   return casi ? `Todo menos ${enumerar(v.faltan)}` : "";
 }
 
-function tarjetaModulo(v, { conNombres, entero = false, acciones = [] }) {
+function tarjetaModulo(v, { conNombres, entero = false }) {
   const insignia = v.grupos && !v.completo ? "" : insigniaDe(v);
   // Con la insignia alcanza: abajo solo quedan los números que tienen algo para decir
   const mostrar = (x, tieneInsignia) => (tieneInsignia && !entero ? x.vistos.filter(aclaracion) : x.vistos);
@@ -206,12 +193,12 @@ function tarjetaModulo(v, { conNombres, entero = false, acciones = [] }) {
     cuerpo = lista.length > 0 && numeros(lista, conNombres, v.mod);
   }
   return el("article", { className: "tarjeta modulo" },
-    cabezaModulo(v.mod, insignia, ...acciones), cuerpo, v.nota && el("p", { className: "modulo__nota" }, `(${v.nota})`));
+    cabezaModulo(v.mod, insignia), cuerpo, v.nota && el("p", { className: "modulo__nota" }, `(${v.nota})`));
 }
 
-function tarjetaExtra(marca, ...acciones) {
+function tarjetaExtra(marca) {
   return el("article", { className: "tarjeta modulo" },
-    el("div", { className: "modulo__cabeza" }, el("h3", null, marca.titulo || "Sin nombre"), ...acciones),
+    el("div", { className: "modulo__cabeza" }, el("h3", null, marca.titulo || "Sin nombre")),
     aclaracion(marca) && el("p", { className: "modulo__nota" }, aclaracion(marca)));
 }
 
@@ -234,183 +221,10 @@ export function vistaBloque(app) {
     bloque.id === "repertorio" ? repertorioGrande(app, a) : metodoGrande(app, a, bloque.id));
 }
 
-const seEdita = (a, id) => editando?.alumnoId === a.id && editando.id === id;
-
-function alternarEdicion(app, a, id) {
-  editando = seEdita(a, id) ? null : { alumnoId: a.id, id };
-  sumandoModulo = false;
-  app.pintar();
-}
-
-function repertorioGrande(app, a) {
-  return el("div", { className: "canciones" },
-    a.repertorio.map((c, i) => (seEdita(a, c.id) ? editarCancion(app, a, c, i) : cancionGrande(app, a, c, i))),
-    el("form", {
-      className: "sumar",
-      onSubmit: async (ev) => {
-        ev.preventDefault();
-        const titulo = ev.target.elements[0].value.trim();
-        if (!titulo) return;
-        ev.target.elements[0].value = "";
-        await app.anotar(a.id, [{ tipo: "cancion", titulo }], `Sumaste ${titulo}`);
-      }
-    },
-      el("input", { type: "text", className: "campo", placeholder: "Sumar una canción", "aria-label": "Sumar una canción", "data-foco": "nueva-cancion", autocomplete: "off" }),
-      el("button", { type: "submit", className: "boton boton--fuerte" }, "Sumar")));
-}
-
-function cancionGrande(app, a, c, i) {
-  const ponerNivel = (n) => app.editarAlumno(a.id, (x) => {
-    const cancion = x.repertorio.find((y) => y.id === c.id);
-    cancion.nivel = cancion.nivel === n ? 0 : n;
-  });
-  return el("article", { className: "tarjeta-grande cancion-grande" },
-    el("span", { className: "cancion-grande__numero" }, i + 1),
-    el("div", { className: "cancion-grande__cuerpo" },
-      el("div", { className: "cancion-grande__titulo" },
-        el("h2", null, c.titulo),
-        el("span", null, [c.artista, formatearFecha(c.fecha, true)].filter(Boolean).join(" · "))),
-      el("div", { className: "nivel" },
-        [1, 2, 3, 4].map((n) => boton(`nivel__barra ${n <= c.nivel ? "llena" : ""}`, "", () => ponerNivel(n), { "aria-label": NIVELES[n], title: NIVELES[n], "aria-pressed": String(n === c.nivel), "data-foco": `${c.id}-${n}` })),
-        el("strong", null, NIVELES[c.nivel] || "¿Cómo le sale?")),
-      c.nota && el("p", null, esMayuscula(c.nota))),
-    boton("boton boton--chico", "Editar", () => alternarEdicion(app, a, c.id)));
-}
-
-function editarCancion(app, a, c, i) {
-  const guardar = (campo, valor) => app.editarAlumno(a.id, (x) => (x.repertorio.find((y) => y.id === c.id)[campo] = valor), "Guardado");
-  const campo = (id, nombre, valor, alCambiar, placeholder = "") => el("label", null, nombre, el("input", {
-    type: "text", className: "campo", value: valor, placeholder, "data-foco": `${c.id}-${id}`, onChange: (ev) => alCambiar(ev.target.value.trim())
-  }));
-  const mover = (pasos) => app.editarAlumno(a.id, (x) => {
-    const [cancion] = x.repertorio.splice(i, 1);
-    x.repertorio.splice(i + pasos, 0, cancion);
-  });
-  return el("article", { className: "tarjeta-grande editor" },
-    campo("titulo", "Canción", c.titulo, (v) => {
-      if (!v) return app.avisar("La canción necesita un nombre.");
-      const { titulo, artista } = identificarCancion(v, "", app.estado.alumnos);
-      return app.editarAlumno(a.id, (x) => Object.assign(x.repertorio.find((y) => y.id === c.id), { titulo, artista }), "Guardado");
-    }),
-    campo("artista", "Artista", c.artista, (v) => guardar("artista", v)),
-    campo("fecha", "Cuándo la vieron", formatearFecha(c.fecha, true), (v) => guardar("fecha", normalizarFecha(v)), "marzo 2024"),
-    campo("nota", "Aclaración", c.nota, (v) => guardar("nota", v), "le cuesta el final"),
-    el("div", { className: "editor__botones" },
-      boton("boton boton--fuerte", "Listo", () => alternarEdicion(app, a, c.id)),
-      boton("boton", "Va antes", () => mover(-1), { disabled: i === 0 }),
-      boton("boton", "Va después", () => mover(1), { disabled: i === a.repertorio.length - 1 }),
-      boton("boton boton--peligro", "Quitar", () => app.editarAlumno(a.id, (x) => (x.repertorio = x.repertorio.filter((y) => y.id !== c.id)), `Quitaste ${c.titulo}`))));
-}
-
 function metodoGrande(app, a, bloque) {
-  const { marcas, modulos, extras } = contenidoDelMetodo(app, a, bloque);
-  const vistos = new Set(modulos.map((v) => v.mod.id));
-  const editar = (id) => boton("boton boton--chico", "Editar", () => alternarEdicion(app, a, id));
-  const delBloque = [...modulosById.values()].filter((m) => bloqueDeModulo(m) === bloque);
-  const visibles = delBloque.filter((m) => vistos.has(m.id) || seEdita(a, m.id));
-  const faltan = delBloque.filter((m) => !visibles.includes(m));
-
+  const { modulos, extras } = contenidoDelMetodo(app, a, bloque);
   return el("div", { className: "modulos" },
-    visibles.map((m) => (seEdita(a, m.id)
-      ? editarModulo(app, a, m, marcas)
-      : tarjetaModulo(modulos.find((v) => v.mod === m), { conNombres: true, entero: true, acciones: [editar(m.id)] }))),
-    extras.map((x) => (seEdita(a, x.ref) ? editarExtra(app, a, x) : tarjetaExtra(x, editar(x.ref)))),
-    el("section", { className: "sumar sumar--modulo" },
-      sumandoModulo
-        ? [
-            faltan.map((m) => boton("boton", m.num ? `${m.num}. ${m.nombre}` : m.nombre, () => alternarEdicion(app, a, m.id))),
-            sumarExtra(app, a, bloque)
-          ]
-        : boton("sumar__boton", "Sumar algo más", () => {
-            sumandoModulo = true;
-            app.pintar();
-          })));
-}
-
-function sumarExtra(app, a, bloque) {
-  return el("form", {
-    className: "sumar__extra",
-    onSubmit: (ev) => {
-      ev.preventDefault();
-      const titulo = ev.target.elements[0].value.trim();
-      if (!titulo) return;
-      ev.target.elements[0].value = "";
-      sumandoModulo = false;
-      app.anotar(a.id, [{ tipo: "extra", titulo, bloque }], `Sumaste ${titulo}`);
-    }
-  },
-    el("input", { type: "text", className: "campo", placeholder: "Algo que no está en el Método", "aria-label": "Algo que no está en el Método", "data-foco": "nuevo-extra", autocomplete: "off" }),
-    el("button", { type: "submit", className: "boton boton--fuerte" }, "Sumar"));
-}
-
-const SIGUIENTE = { nada: "bien", bien: "proceso", proceso: "nada" };
-const NOMBRE_ESTADO = { nada: "sin ver", bien: "visto", proceso: "todavía no sale" };
-
-function editarModulo(app, a, mod, marcas) {
-  const marcar = (accion, mensaje) => app.anotar(a.id, [{ tipo: "metodo", modulo: mod.id, ...accion }], mensaje);
-  const deUnGrupo = (items, grupo) => {
-    const leer = (it) => ({ it, ...obtenerEstadoEfectivo(it.ref, marcas) });
-    const leidos = items.filter((it) => !it.baja).map(leer);
-    const conNota = leidos.filter((x) => x.estado !== "nada" && x.nota && !x.heredado);
-    return [
-      el("div", { className: "pads" }, leidos.map(({ it, estado, nota, heredado }) => boton(
-        `pad pad--${estado}`, it.n,
-        () => marcar({ grupo, numeros: [it.n], estado: SIGUIENTE[estado], nota: heredado ? "" : nota }),
-        { "data-foco": it.ref, title: `${it.nombre || `Número ${it.n}`}: ${NOMBRE_ESTADO[estado]}`, "aria-label": `${it.n}, ${it.nombre || ""} ${NOMBRE_ESTADO[estado]}` }))),
-      conNota.map(({ it, estado, nota }) => el("label", { className: "editor__nota" }, `Aclaración del ${it.n}`, el("input", {
-        type: "text", className: "campo", value: nota, "data-foco": `nota-${it.ref}`,
-        onChange: (ev) => marcar({ grupo, numeros: [it.n], estado, nota: ev.target.value.trim() }, "Guardado")
-      })))
-    ];
-  };
-  const borrarTodo = () => app.cambiar((estado) => {
-    const alumno = app.alumno(a.id);
-    const { [mod.id]: _, ...aclaraciones } = alumno.aclaraciones;
-    const refs = new Set([`modulo-${mod.id}`, ...(mod.grupos || []).map((g) => g.ref), ...(mod.items || mod.grupos.flatMap((g) => g.items)).map((it) => it.ref)]);
-    return [
-      { store: "alumnos", op: "put", value: { ...alumno, aclaraciones } },
-      ...estado.marcas.filter((m) => m.alumnoId === a.id && refs.has(m.ref)).map((m) => ({ store: "marcas", op: "delete", key: m.key }))
-    ];
-  }, `Quitaste ${mod.nombre}`);
-
-  return el("article", { className: "tarjeta modulo editor" },
-    cabezaModulo(mod, ""),
-    el("p", { className: "editor__ayuda" },
-      el("span", { className: "pad pad--bien" }, "1"), "visto",
-      el("span", { className: "pad pad--proceso" }, "1"), "todavía no sale",
-      el("span", { className: "pad pad--nada" }, "1"), "sin ver"),
-    mod.grupos
-      ? mod.grupos.map((g) => el("div", { className: "frase" }, el("strong", null, g.nombre), deUnGrupo(g.items, g.n)))
-      : deUnGrupo(mod.items),
-    el("label", { className: "editor__nota" }, "Aclaración general", el("input", {
-      type: "text", className: "campo", placeholder: "recién empezamos", "data-foco": `aclaracion-${mod.id}`,
-      value: a.aclaraciones[mod.id] || marcas.get(`modulo-${mod.id}`)?.nota || "",
-      onChange: (ev) => guardarAclaracion(app, a, mod, ev.target.value.trim())
-    })),
-    el("div", { className: "editor__botones" },
-      boton("boton boton--fuerte", "Listo", () => alternarEdicion(app, a, mod.id)),
-      boton("boton", "Lo vio todo", () => marcar({ alcance: "modulo", estado: "bien" })),
-      boton("boton boton--peligro", "Quitar", borrarTodo)));
-}
-
-function guardarAclaracion(app, a, mod, texto) {
-  return app.cambiar((estado) => {
-    const alumno = app.alumno(a.id);
-    const marca = estado.marcas.find((m) => m.key === `${a.id}::modulo-${mod.id}`);
-    return [
-      { store: "alumnos", op: "put", value: { ...alumno, aclaraciones: { ...alumno.aclaraciones, [mod.id]: texto } } },
-      ...(marca?.nota ? [{ store: "marcas", op: "put", value: { ...marca, nota: "" } }] : [])
-    ];
-  }, "Guardado");
-}
-
-function editarExtra(app, a, x) {
-  const guardar = (cambio) => app.cambiar((estado) => [{ store: "marcas", op: "put", value: { ...estado.marcas.find((m) => m.key === x.key), ...cambio } }], "Guardado");
-  return el("article", { className: "tarjeta modulo editor" },
-    el("label", null, "Nombre", el("input", { type: "text", className: "campo", value: x.titulo, "data-foco": `${x.ref}-titulo`, onChange: (ev) => ev.target.value.trim() && guardar({ titulo: ev.target.value.trim() }) })),
-    el("label", null, "Aclaración", el("input", { type: "text", className: "campo", value: x.nota, "data-foco": `${x.ref}-nota`, onChange: (ev) => guardar({ nota: ev.target.value.trim() }) })),
-    el("div", { className: "editor__botones" },
-      boton("boton boton--fuerte", "Listo", () => alternarEdicion(app, a, x.ref)),
-      boton("boton", x.estado === "proceso" ? "Ya le sale" : "Todavía no sale", () => guardar({ estado: x.estado === "proceso" ? "bien" : "proceso" })),
-      boton("boton boton--peligro", "Quitar", () => app.cambiar(() => [{ store: "marcas", op: "delete", key: x.key }], `Quitaste ${x.titulo}`))));
+    modulos.map((v) => tarjetaModulo(v, { conNombres: true, entero: true })),
+    extras.map((x) => tarjetaExtra(x)),
+    el("a", { className: "marcar-mas", href: `#/${a.id}/marcar/${bloque}` }, "Marcar lo que sabe"));
 }

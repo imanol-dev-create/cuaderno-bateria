@@ -2,6 +2,8 @@
 // Algoritmo auditado: separa texto confirmado y provisorio, lee siempre desde event.resultIndex,
 // re-engancha tras 250ms si no se tocó Stop, tiene guardia anti-bucle y reintento progresivo en red.
 
+import { el } from "./utils.js";
+
 export class ControladorDictado {
   constructor({ onTexto, onEstado, onError }) {
     this.onTexto = onTexto || (() => {});
@@ -209,4 +211,31 @@ export class ControladorDictado {
     if (!extra) return base;
     return `${base} ${extra}`;
   }
+}
+
+/**
+ * Botón de micrófono para un campo de texto. `terminar()` frena y espera las últimas palabras.
+ */
+export function microfonoPara(campo, alError) {
+  const palabra = el("span", null, "Dictar");
+  const dictado = new ControladorDictado({
+    onTexto: (texto) => {
+      campo.value = texto;
+      campo.dispatchEvent(new Event("input"));
+    },
+    onEstado: () => {
+      boton.classList.toggle("microfono--grabando", dictado.grabando);
+      palabra.textContent = dictado.grabando ? "Te escucho" : "Dictar";
+      campo.readOnly = dictado.grabando;
+    },
+    onError: alError
+  });
+  const icono = document.getElementById("icono-microfono").content.firstElementChild.cloneNode(true);
+  const boton = el("button", {
+    type: "button", className: "microfono",
+    onClick: () => (dictado.grabando ? dictado.detener() : dictado.iniciar(campo.value))
+  }, icono, palabra);
+  // Si se cambia de pantalla mientras graba, el micrófono no queda abierto
+  addEventListener("hashchange", () => dictado.detener(), { once: true });
+  return { boton, terminar: () => dictado.detenerYEsperar() };
 }

@@ -1,30 +1,18 @@
 // La ficha del alumno: qué datos tiene y cómo se modifican (SIN pantalla, se prueba con `node --test`).
-// Todo cambio dictado pasa por `planificar`: valida el lote entero, arma la vista previa y no escribe nada.
 
 import { CATALOGO_SEMILLA } from "../data/catalogo-canciones.js";
-import { ACCIONES_VALIDAS } from "../data/reglas-ia.js";
-import {
-  bloqueDeModulo,
-  buscarModulo,
-  itemsByRef,
-  nombreModuloConNumero,
-  obtenerEstadoHeredado,
-  resolverAccionMetodo,
-  simplificarAccionMetodo
-} from "./metodo-helper.js";
+import { obtenerEstadoHeredado, resolverAccionMetodo } from "./metodo-helper.js";
 import {
   ahoraLocalISO,
   anioDeNacimiento,
   clonar,
   enumerar,
-  enumerarNumeros,
   escribirCumpleanos,
   ESPORADICO,
   formatearFecha,
   generarId,
   hoyLocal,
   leerCumpleanos,
-  nombreDiaPorId,
   normalizarFecha,
   normalizarTexto,
   TODOS_LOS_DIAS
@@ -37,7 +25,6 @@ export const BLOQUES = [
   { id: "estilos", nombre: "Estilos" },
   { id: "tecnica", nombre: "Técnica" }
 ];
-const BLOQUES_METODO = ["ritmos", "breaks", "estilos", "tecnica"];
 
 // Cómo sale una canción. 0 = sin definir
 export const NIVELES = ["", "Recién empieza", "Hay que reforzar", "Sale bien", "Sale muy bien"];
@@ -52,12 +39,6 @@ export const DATOS = [
   { id: "otrosInstrumentos", nombre: "Otros instrumentos", pregunta: "¿Tocás algún otro?" },
   { id: "nivelInicial", nombre: "Con qué nivel llegó", corto: "nivel con que llegó", pregunta: "¿Desde cero? ¿Ya tocaba?" }
 ];
-
-// Cómo pide la IA lo del Método, y a qué equivale en `resolverAccionMetodo`
-const ALCANCE_METODO = { metodoCompleto: "modulo", metodoParte: "bloque" };
-const dijoTodo = (texto) => /\b(tod[oa]s?|enter[oa]s?|complet\w*|terminad\w*)\b/.test(normalizarTexto(texto));
-
-const TEXTO_ESTADO = { bien: "Visto", proceso: "Todavía no sale", nada: "Sin ver" };
 
 // ---------- Datos de un alumno ----------
 
@@ -194,6 +175,46 @@ export function ponerCumpleanos(datos, texto, hoy = hoyLocal()) {
   else juntarNacimiento(datos, cumple, edad, al);
 }
 
+/** Cambia de día (o a esporádico) y queda último en ese día. */
+export function cambiarDeDia(alumno, dia, alumnos) {
+  if (alumno.dia === dia) return;
+  alumno.orden = crearAlumno("", dia, alumnos).orden;
+  alumno.dia = dia;
+}
+
+/** Completa la ficha con lo que se dictó todo junto. Devuelve los nombres de lo que cambió. */
+export function completarDatos(alumno, dicho, alumnos) {
+  const { datos } = alumno;
+  const poner = {
+    primeraClase: (v) => (datos.primeraClase = normalizarFecha(v)),
+    duracion: (v) => (datos.duracion = v),
+    edad: (v) => ponerEdad(datos, v),
+    cumpleanos: (v) => ponerCumpleanos(datos, v),
+    bateria: (v) => ponerBateria(datos, v, dicho.bateriaDetalle || ""),
+    otrosInstrumentos: (v) => (datos.otrosInstrumentos = limpiarInstrumentos(v)),
+    nivelInicial: (v) => (datos.nivelInicial = v)
+  };
+  const listo = [];
+  for (const d of DATOS) {
+    const valor = String(dicho[d.id] ?? "").trim();
+    if (!valor) continue;
+    poner[d.id](valor);
+    listo.push(d.corto || d.nombre.toLowerCase());
+  }
+  for (const titulo of dicho.pedidos || []) {
+    const cancion = identificarCancion(titulo, "", alumnos);
+    if (buscarCancion(alumno.pedidos, cancion.titulo) || buscarCancion(alumno.repertorio, cancion.titulo)) continue;
+    alumno.pedidos.push({ id: generarId(), titulo: cancion.titulo, artista: cancion.artista });
+    listo.push("una canción que pidió");
+  }
+  for (const nota of dicho.notas || []) {
+    if (!String(nota).trim() || alumno.notas.some((n) => normalizarTexto(n.texto) === normalizarTexto(nota))) continue;
+    alumno.notas.push({ id: generarId(), texto: String(nota).trim() });
+    listo.push("algo para tener en cuenta");
+  }
+  return [...new Set(listo)];
+}
+
 /** "no" y parecidos quedan como "Ninguno", así se ve que ya se preguntó. */
 export function limpiarInstrumentos(texto) {
   const t = String(texto ?? "").trim();
@@ -208,23 +229,84 @@ export function crearMarca(alumnoId, ref, estado, nota = "", extra = {}) {
   return { key: `${alumnoId}::${ref}`, alumnoId, ref, estado, nota, fecha: hoyLocal(), ...extra };
 }
 
-function nombreDePila(nombre) {
-  return String(nombre).trim().match(/^((el|la)\s+)?\S*/i)[0]; // "El Negro" es un apodo, va entero
-}
-
 // ---------- Canciones ----------
 
 const coincide = (cancion, norm) =>
   normalizarTexto(cancion.titulo) === norm || (cancion.alias || []).some((alias) => normalizarTexto(alias) === norm);
 
-/** Escribe bien el título si la canción ya se conoce, por el catálogo o por otro alumno. */
+/** Todas las que se conocen: las del catálogo y las que ya tiene algún alumno, sin repetir. */
+export function cancionesConocidas(alumnos) {
+  const vistas = new Map();
+  for (const c of [...CATALOGO_SEMILLA, ...alumnos.flatMap((a) => a.repertorio)]) {
+    const clave = normalizarTexto(c.titulo);
+    if (!vistas.has(clave)) vistas.set(clave, c);
+  }
+  return [...vistas.values()];
+}
+
+/** Cuántas letras hay que cambiar para pasar de una palabra a la otra. */
+function letrasDistintas(a, b) {
+  let fila = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const nueva = [i];
+    for (let j = 1; j <= b.length; j++) {
+      nueva[j] = Math.min(nueva[j - 1] + 1, fila[j] + 1, fila[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    fila = nueva;
+  }
+  return fila[b.length];
+}
+
+/**
+ * Escribe bien el título si la canción ya se conoce, aunque tenga errores ("costunbres arjentinas") o diga de quién es.
+ * `conocida` dice si la encontró.
+ */
 export function identificarCancion(titulo, artista, alumnos) {
   const limpio = String(titulo).trim();
   const norm = normalizarTexto(limpio);
   const mismoArtista = (c) => !artista || !c.artista || normalizarTexto(c.artista) === normalizarTexto(artista);
-  const conocida = [...CATALOGO_SEMILLA, ...alumnos.flatMap((a) => a.repertorio)].find((c) => coincide(c, norm) && mismoArtista(c));
-  if (conocida) return { titulo: conocida.titulo, artista: conocida.artista || artista || "" };
-  return { titulo: limpio.charAt(0).toUpperCase() + limpio.slice(1), artista: artista || "" };
+  const lista = cancionesConocidas(alumnos).filter(mismoArtista);
+  const nombres = (c) => [c.titulo, ...(c.alias || [])].map(normalizarTexto);
+  // "flaca de calamaro": lo que sobra después del título es parte del nombre del artista
+  const conArtista = (c) => c.artista && nombres(c).some((n) =>
+    norm.startsWith(`${n} `) && ` ${normalizarTexto(c.artista)} `.includes(` ${norm.slice(n.length + 1).replace(/^de /, "")} `));
+  const margen = norm.length < 5 ? 0 : norm.length < 9 ? 1 : norm.length < 15 ? 2 : 3;
+  const parecida = () => lista
+    .map((c) => ({ c, distancia: Math.min(...nombres(c).map((n) => (Math.abs(n.length - norm.length) > margen ? 99 : letrasDistintas(n, norm)))) }))
+    .filter((x) => x.distancia <= margen)
+    .sort((x, y) => x.distancia - y.distancia)[0]?.c;
+
+  const conocida = lista.find((c) => coincide(c, norm)) || lista.find(conArtista) || parecida();
+  if (conocida) return { titulo: conocida.titulo, artista: conocida.artista || artista || "", conocida: true };
+  return { titulo: limpio.charAt(0).toUpperCase() + limpio.slice(1), artista: artista || "", conocida: false };
+}
+
+/** Las que empiezan o tienen eso en el título, para elegir mientras escribe. */
+export function sugerirCanciones(texto, alumno, alumnos, cuantas = 6) {
+  const norm = normalizarTexto(texto);
+  if (norm.length < 2) return [];
+  const yaTiene = new Set(alumno.repertorio.map((c) => normalizarTexto(c.titulo)));
+  const puntaje = (c) => {
+    const titulo = normalizarTexto(c.titulo);
+    if (titulo.startsWith(norm)) return 0;
+    if (titulo.includes(` ${norm}`)) return 1;
+    return normalizarTexto(c.artista || "").startsWith(norm) ? 2 : 9;
+  };
+  return cancionesConocidas(alumnos).filter((c) => !yaTiene.has(normalizarTexto(c.titulo)) && puntaje(c) < 9)
+    .sort((x, y) => puntaje(x) - puntaje(y) || x.titulo.localeCompare(y.titulo)).slice(0, cuantas);
+}
+
+/** Una lista escrita o pegada: una canción por renglón o separadas por comas. Saca guiones y números de adelante. */
+export function partirLista(texto) {
+  return String(texto).split(/[\n,;•]+/).map((t) => t.replace(/^\s*(?:[-–*]|\d+\s*[.)-])\s*/, "").replace(/[\s.]+$/, "").trim()).filter(Boolean);
+}
+
+/** La suma al final del repertorio y la saca de los pedidos. Devuelve false si ya la tenía. */
+export function sumarCancion(alumno, { titulo, artista = "", fecha = "" }) {
+  if (buscarCancion(alumno.repertorio, titulo, artista)) return false;
+  alumno.repertorio.push({ id: generarId(), titulo, artista, fecha, nivel: 0, nota: "" });
+  alumno.pedidos = alumno.pedidos.filter((p) => normalizarTexto(p.titulo) !== normalizarTexto(titulo));
+  return true;
 }
 
 function buscarCancion(lista, titulo, artista) {
@@ -269,252 +351,34 @@ export function prepararCambio(ops, estado) {
   return { ops: reales, deshacer };
 }
 
-// ---------- Lo que se dicta ----------
-
-/** Un renglón por cada grupo de números que quedó igual: "Etapa 4 · Bombo en la y del 2 · 1, 2 y 3". */
-function describirMarcas({ modulo, marcas }) {
-  const juntas = new Map();
-  for (const marca of marcas) {
-    const item = itemsByRef.get(marca.ref);
-    const frase = modulo.grupos?.find((g) => g.ref === marca.ref || g.items.includes(item));
-    const clave = item ? `${marca.estado}|${marca.nota}|${frase?.ref || ""}` : marca.ref;
-    if (!juntas.has(clave)) juntas.set(clave, { marca, frase, items: [] });
-    if (item) juntas.get(clave).items.push(item);
-  }
-  return [...juntas.values()].map(({ marca, frase, items }) => {
-    let que = "todo";
-    if (items.length === 1 && items[0].nombre) que = `${items[0].n}. ${items[0].nombre}`;
-    else if (items.length > 0) que = enumerarNumeros(items.map((it) => it.n));
-    return {
-      texto: [nombreModuloConNumero(modulo), frase?.nombre, que].filter(Boolean).join(" · "),
-      nota: TEXTO_ESTADO[marca.estado] + (marca.nota ? ` (${marca.nota})` : "")
-    };
-  });
-}
+// ---------- Lo que sabe del Método ----------
 
 /**
- * Valida un lote de acciones (todo o nada) SIN guardar.
- * Todo va a `alumnoActivoId`, salvo que el lote cree o abra a otro alumno (lo que sigue es de ese)
- * o que una acción traiga su propio `alumnoId`.
- * `dicho` es lo que se dictó: si la IA nombra un módulo sin decir qué parte, ahí se ve si era entero.
+ * Operaciones para marcar una parte del Método.
+ * pedido: { modulo, alcance: "modulo" | "grupo" | "bloque" | "ritmos", grupo, bloqueLista, numeros, estado, nota }
  */
-export function planificar(acciones, { estado, alumnoActivoId = null, tablas = { alumnos: {}, canciones: {} }, dicho = "" }) {
-  if (!Array.isArray(acciones) || acciones.length === 0) return { ok: false, error: "No entendí qué anotar." };
+export function marcarMetodo(estado, alumnoId, pedido) {
+  const res = resolverAccionMetodo(pedido);
+  if (!res.ok) throw new Error(res.error);
+  const marcas = marcasDeAlumno(estado.marcas, alumnoId);
+  const previas = new Map(marcas);
+  const conNota = pedido.estado === "nada" ? [] : res.limpiarRefs.map((ref) => previas.get(ref)).filter((m) => m?.nota);
 
-  const alumnos = new Map(estado.alumnos.map((a) => [a.id, clonar(a)]));
-  const marcas = new Map(estado.marcas.map((m) => [m.key, clonar(m)]));
-  const creados = new Map(); // nombre o código que usó la IA -> id del alumno creado en este lote
-  const renglones = [];
-  let destinoId = alumnoActivoId;
-  let abrir = null;
-
-  const buscarAlumno = (raw) => {
-    if (!raw) return alumnos.get(destinoId) || null;
-    return alumnos.get(tablas.alumnos[raw] || creados.get(normalizarTexto(String(raw))) || raw) || null;
-  };
-  const texto = (v) => String(v ?? "").trim();
-  const error = (mensaje) => ({ ok: false, error: mensaje });
-
-  for (const original of acciones) {
-    const alcance = ALCANCE_METODO[original?.tipo];
-    const acc = alcance ? { ...original, tipo: "metodo", alcance } : original;
-    if (!acc || !ACCIONES_VALIDAS.includes(acc.tipo)) return error("No entendí qué anotar.");
-    const al = buscarAlumno(acc.alumnoId);
-    if (acc.alumnoId && !al && acc.tipo !== "crearAlumno") return error("No encontré a ese alumno.");
-    if (!al && acc.tipo !== "crearAlumno") return error("Primero abrí un alumno, o decime de quién es.");
-    const anotar = (bloque, txt, nota = "", alumnoId = al.id) => renglones.push({ alumnoId, bloque, texto: txt, nota });
-
-    switch (acc.tipo) {
-      case "crearAlumno": {
-        const nombre = texto(acc.nombre);
-        if (!nombre) return error("¿Cómo se llama el alumno nuevo?");
-        const repetido = [...alumnos.values()].find((a) => normalizarTexto(a.nombre) === normalizarTexto(nombre));
-        if (repetido) return error(`Ya hay un alumno que se llama ${repetido.nombre}. Sumale una inicial para distinguirlos.`);
-        const dia = TODOS_LOS_DIAS.some((d) => d.id === acc.dia) ? acc.dia : ESPORADICO;
-        const nuevo = crearAlumno(nombre, dia, [...alumnos.values()]);
-        alumnos.set(nuevo.id, nuevo);
-        for (const alias of [nombre, nombreDePila(nombre), acc.alumnoId]) if (alias) creados.set(normalizarTexto(alias), nuevo.id);
-        destinoId = abrir = nuevo.id;
-        anotar("alumno", `Alumno nuevo: ${nombre}`, nombreDiaPorId(dia), nuevo.id);
-        break;
-      }
-
-      case "abrirAlumno": {
-        destinoId = abrir = al.id;
-        break;
-      }
-
-      case "moverAlumno": {
-        if (!TODOS_LOS_DIAS.some((d) => d.id === acc.dia)) return error("¿A qué día lo paso?");
-        if (al.dia !== acc.dia) {
-          al.orden = crearAlumno("", acc.dia, [...alumnos.values()]).orden;
-          al.dia = acc.dia;
-        }
-        anotar("alumno", acc.dia === ESPORADICO ? "Pasa a esporádico" : `Pasa al ${nombreDiaPorId(acc.dia).toLowerCase()}`);
-        break;
-      }
-
-      case "cancion": {
-        const porId = acc.cancionId && al.repertorio.find((c) => c.id === tablas.canciones[acc.cancionId]);
-        if (acc.cancionId && !porId && !texto(acc.titulo)) return error("No encontré esa canción en su repertorio.");
-        let cancion = porId;
-        let nueva = false;
-        if (porId) {
-          if (texto(acc.titulo)) Object.assign(cancion, identificarCancion(acc.titulo, texto(acc.artista), [...alumnos.values()]));
-        } else {
-          if (!texto(acc.titulo)) return error("¿Qué canción es?");
-          const id = identificarCancion(acc.titulo, texto(acc.artista), [...alumnos.values()]);
-          cancion = buscarCancion(al.repertorio, id.titulo, id.artista);
-          if (!cancion) {
-            nueva = true;
-            cancion = { id: generarId(), ...id, fecha: "", nivel: 0, nota: "" };
-            al.repertorio.push(cancion);
-          }
-        }
-
-        const nivel = Number(acc.nivel);
-        const notaVieja = cancion.nota;
-        if (nivel >= 1 && nivel <= 4) {
-          // Si cambió cómo sale, la aclaración vieja ("le cuesta el final") ya no vale
-          if (nivel !== cancion.nivel) cancion.nota = "";
-          cancion.nivel = nivel;
-        }
-        if (texto(acc.nota)) cancion.nota = texto(acc.nota);
-        if (acc.fecha === "hoy") {
-          if (nueva) cancion.fecha = hoyLocal().slice(0, 7);
-        } else if (texto(acc.fecha)) {
-          cancion.fecha = normalizarFecha(acc.fecha);
-        }
-
-        const pos = Number(acc.posicion);
-        if (pos >= 1) {
-          al.repertorio.splice(al.repertorio.indexOf(cancion), 1);
-          al.repertorio.splice(Math.min(pos - 1, al.repertorio.length), 0, cancion);
-        }
-
-        const pedido = buscarCancion(al.pedidos, cancion.titulo, cancion.artista);
-        if (pedido) al.pedidos.splice(al.pedidos.indexOf(pedido), 1);
-
-        const detalle = [
-          NIVELES[cancion.nivel],
-          detalleCancion(cancion),
-          notaVieja && !cancion.nota && `se borra la aclaración «${notaVieja}»`,
-          pedido && "la había pedido"
-        ].filter(Boolean).join(" · ");
-        anotar("repertorio", `${al.repertorio.indexOf(cancion) + 1}. ${cancion.titulo}`, detalle);
-        break;
-      }
-
-      case "quitarCancion": {
-        const cancion = al.repertorio.find((c) => c.id === tablas.canciones[acc.cancionId]) ||
-          buscarCancion(al.repertorio, texto(acc.titulo));
-        if (!cancion) return error("No encontré esa canción en su repertorio.");
-        al.repertorio.splice(al.repertorio.indexOf(cancion), 1);
-        anotar("repertorio", `Quitar ${cancion.titulo}`);
-        break;
-      }
-
-      case "metodo": {
-        const simples = simplificarAccionMetodo(acc);
-        const mod = buscarModulo(simples[0]?.modulo ?? acc.modulo);
-        if (!mod) return error("No reconocí de qué parte del Método es.");
-        const bloque = bloqueDeModulo(mod);
-        const aclaracion = texto(acc.notaModulo);
-        const pedidos = simples.filter((x) => x.numeros?.length > 0 || ["modulo", "grupo", "bloque"].includes(x.alcance));
-        if (pedidos.length === 0 && dijoTodo(dicho)) pedidos.push({ ...acc, modulo: mod.id, alcance: "modulo" });
-        if (pedidos.length === 0 && !aclaracion) return error(`¿Qué números de ${nombreModuloConNumero(mod)}? Si es entero, decime «todo».`);
-
-        for (const pedido of pedidos) {
-          const res = resolverAccionMetodo({ ...pedido, estado: pedido.estado || "bien" });
-          if (!res.ok) return res;
-          for (const ref of res.limpiarRefs) marcas.delete(`${al.id}::${ref}`);
-          for (const m of res.marcas) {
-            const propias = marcasDeAlumno([...marcas.values()], al.id);
-            // "Sin ver" se guarda solo si tapa algo ya marcado más arriba; si no, alcanza con borrar la marca
-            if (m.estado === "nada" && obtenerEstadoHeredado(m.ref, propias).estado === "nada") marcas.delete(`${al.id}::${m.ref}`);
-            else marcas.set(`${al.id}::${m.ref}`, crearMarca(al.id, m.ref, m.estado, m.nota));
-          }
-          for (const r of describirMarcas(res)) anotar(bloque, r.texto, r.nota);
-        }
-        if (aclaracion) {
-          al.aclaraciones[mod.id] = aclaracion;
-          anotar(bloque, nombreModuloConNumero(mod), `(${aclaracion})`);
-        }
-        break;
-      }
-
-      case "extra": {
-        const titulo = texto(acc.titulo);
-        if (!titulo) return error("¿Cómo se llama ese ejercicio?");
-        const previa = [...marcas.values()].find((m) =>
-          m.alumnoId === al.id && m.ref.startsWith("extra-") && normalizarTexto(m.titulo) === normalizarTexto(titulo));
-        const bloque = BLOQUES_METODO.includes(acc.bloque) ? acc.bloque : previa?.bloque || "ritmos";
-        const ref = previa?.ref || `extra-${generarId().slice(0, 8)}`;
-        const estadoExtra = acc.estado || previa?.estado || "bien";
-        if (estadoExtra === "nada") marcas.delete(`${al.id}::${ref}`);
-        else marcas.set(`${al.id}::${ref}`, crearMarca(al.id, ref, estadoExtra, texto(acc.nota), { titulo: previa?.titulo || titulo, bloque }));
-        anotar(bloque, estadoExtra === "nada" ? `Quitar ${titulo}` : titulo, estadoExtra === "nada" ? "" : `${TEXTO_ESTADO[estadoExtra]}${texto(acc.nota) ? ` (${texto(acc.nota)})` : ""}`);
-        break;
-      }
-
-      case "dato": {
-        const dato = DATOS.find((d) => d.id === acc.campo);
-        if (!dato) return error("No entendí qué dato es.");
-        const valor = texto(acc.valor);
-        if (dato.id === "bateria") {
-          ponerBateria(al.datos, valor, texto(acc.nota));
-          anotar("datos", textoBateria(al.datos) || "Batería: sin dato", faltaTipoDeBateria(al.datos) ? "Falta saber si es acústica o electrónica" : "");
-        } else if (dato.id === "edad") {
-          ponerEdad(al.datos, valor);
-          anotar("datos", `Edad: ${textoEdad(al.datos) || "sin dato"}`, leerCumpleanos(al.datos.cumpleanos)?.anio ? `Cumple el ${al.datos.cumpleanos}` : "");
-        } else if (dato.id === "cumpleanos") {
-          ponerCumpleanos(al.datos, valor);
-          anotar("datos", `Cumpleaños: ${al.datos.cumpleanos || "sin dato"}`, textoEdad(al.datos));
-        } else {
-          const limpiar = { primeraClase: normalizarFecha, otrosInstrumentos: limpiarInstrumentos }[dato.id];
-          al.datos[dato.id] = limpiar ? limpiar(valor) : valor;
-          anotar("datos", `${dato.nombre}: ${formatearFecha(al.datos[dato.id], true) || "sin dato"}`);
-        }
-        break;
-      }
-
-      case "nota": {
-        const nota = texto(acc.nota) || texto(acc.valor);
-        if (!nota) return error("¿Qué querés que recuerde?");
-        if (!al.notas.some((n) => normalizarTexto(n.texto) === normalizarTexto(nota))) al.notas.push({ id: generarId(), texto: nota });
-        anotar("datos", nota, "Para tener en cuenta");
-        break;
-      }
-
-      case "pedido": {
-        if (!texto(acc.titulo)) return error("¿Qué canción pidió?");
-        const id = identificarCancion(acc.titulo, texto(acc.artista), [...alumnos.values()]);
-        if (buscarCancion(al.repertorio, id.titulo, id.artista)) {
-          anotar("repertorio", id.titulo, "La pidió, pero ya está en su repertorio");
-        } else {
-          if (!buscarCancion(al.pedidos, id.titulo, id.artista)) al.pedidos.push({ id: generarId(), ...id });
-          anotar("repertorio", id.titulo, "Pidió esta canción");
-        }
-        break;
-      }
-
-      case "quitarPedido": {
-        const pedido = buscarCancion(al.pedidos, identificarCancion(texto(acc.titulo), "", [...alumnos.values()]).titulo);
-        if (!pedido) return error("No encontré ese pedido.");
-        al.pedidos.splice(al.pedidos.indexOf(pedido), 1);
-        anotar("repertorio", pedido.titulo, "Ya no la pide");
-        break;
-      }
-    }
+  for (const ref of res.limpiarRefs) marcas.delete(ref);
+  // Marcar todo no borra las aclaraciones que ya tenía cada número
+  for (const m of [...res.marcas, ...conNota.map((x) => ({ ...x, estado: pedido.estado }))]) {
+    // "Sin ver" se guarda solo si tapa algo ya marcado más arriba; si no, alcanza con borrar la marca
+    if (m.estado === "nada" && obtenerEstadoHeredado(m.ref, marcas).estado === "nada") marcas.delete(m.ref);
+    else marcas.set(m.ref, crearMarca(alumnoId, m.ref, m.estado, m.nota));
   }
-
-  const ops = [
-    ...[...alumnos.values()].map((value) => ({ store: "alumnos", op: "put", value })),
+  return [
     ...[...marcas.values()].map((value) => ({ store: "marcas", op: "put", value })),
-    ...estado.marcas.filter((m) => !marcas.has(m.key)).map((m) => ({ store: "marcas", op: "delete", key: m.key }))
+    ...[...previas.keys()].filter((ref) => !marcas.has(ref)).map((ref) => ({ store: "marcas", op: "delete", key: `${alumnoId}::${ref}` }))
   ];
-  const nombres = Object.fromEntries([...alumnos.values()].map((a) => [a.id, a.nombre]));
-  return { ok: true, plan: { ...prepararCambio(ops, estado), renglones, nombres, abrir } };
+}
+
+export function crearExtra(alumnoId, titulo, bloque) {
+  return crearMarca(alumnoId, `extra-${generarId().slice(0, 8)}`, "bien", "", { titulo, bloque });
 }
 
 // ---------- Versión 1 (clase por clase) ----------

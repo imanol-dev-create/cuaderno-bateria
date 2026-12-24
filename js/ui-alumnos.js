@@ -48,6 +48,7 @@ export function vistaAlumnos(app) {
         }
       }),
       boton("boton boton--fuerte", "Alumno nuevo", () => dialogoAlumnoNuevo(app)),
+      boton("boton", "Preguntar", () => app.abrirPreguntas()),
       boton("boton", ["Backup", faltaBackup && el("span", { className: "pastilla" }, "hacer uno")], () => dialogoBackup(app)),
       boton("boton", "Ajustes", () => abrirAjustes(app))),
     el("div", { className: "semana" }, DIAS_SEMANA.map((dia) => {
@@ -245,7 +246,7 @@ export function abrirAjustes(app, motivo = "") {
     el("label", { for: "clave" }, "Clave gratis de Google (Gemini)"), clave,
     el("p", null, "Se guarda solo en esta computadora y nunca va en el backup. ",
       el("a", { href: "https://aistudio.google.com/apikey", target: "_blank", rel: "noopener" }, "Conseguir una clave")),
-    el("p", null, "El chat usa Google para entender lo que decís, y le pasa los datos de las fichas para contestarte."),
+    el("p", null, "Sirve para separar y corregir las canciones que dictás, completar los datos todos juntos y contestar preguntas. Para marcar el Método no hace falta."),
     el("div", { className: "dialogo__botones" }, el("button", { type: "submit", className: "boton boton--listo" }, "Guardar y probar")),
     aviso));
 }

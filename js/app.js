@@ -1,26 +1,27 @@
 // Arranque, navegación y guardado. Todo cambio pasa por `cambiar`, de a uno por vez y con Deshacer.
 
-import { completarAlumno, planificar, prepararCambio } from "./ficha.js";
+import { completarAlumno, prepararCambio } from "./ficha.js";
 import { cargarEstado, guardar, iniciarDetectorPestanaDuplicada, pedirPersistencia } from "./storage.js";
 import { boton, clonar, el } from "./utils.js";
 import { abrirAjustes, vistaAlumnos } from "./ui-alumnos.js";
 import { vistaDatos } from "./ui-datos.js";
 import { vistaBloque, vistaFicha } from "./ui-ficha.js";
-import { iniciarBarra } from "./ui-dictado.js";
+import { vistaMarcar } from "./ui-marcar.js";
+import { abrirPreguntas } from "./ui-preguntas.js";
 
 const $ = (id) => document.getElementById(id);
 let cola = Promise.resolve();
 let deshacerPendiente = null;
 let relojToast = 0;
-let barra = null;
 
 export const app = {
   estado: { alumnos: [], marcas: [] },
   ruta: { vista: "alumnos", id: null, bloque: null },
   alumno: (id = app.ruta.id) => app.estado.alumnos.find((a) => a.id === id) || null,
   delDia: (dia) => app.estado.alumnos.filter((a) => a.dia === dia && !a.archivado).sort((a, b) => a.orden - b.orden),
-  ir, cambiar, editarAlumno, anotar, recargar, pintar, avisar, confirmar, abrirDialogo, cerrarDialogo,
-  abrirAjustes: (motivo) => abrirAjustes(app, motivo)
+  ir, cambiar, editarAlumno, recargar, pintar, avisar, confirmar, abrirDialogo, cerrarDialogo,
+  abrirAjustes: (motivo) => abrirAjustes(app, motivo),
+  abrirPreguntas: () => abrirPreguntas(app)
 };
 
 // ---------- Navegación: la dirección dice qué se ve, así funciona el botón Atrás ----------
@@ -30,13 +31,14 @@ function ir(id = null, parte = "") {
 }
 
 function leerRuta() {
-  const [, id = "", parte = ""] = location.hash.replace(/^#/, "").split("/");
+  const [, id = "", parte = "", bloque = ""] = location.hash.replace(/^#/, "").split("/");
   if (!app.alumno(id)) return { vista: "alumnos", id: null, bloque: null };
   if (parte === "datos") return { vista: "datos", id, bloque: null };
+  if (parte === "marcar") return { vista: "marcar", id, bloque: bloque || "ritmos" };
   return parte ? { vista: "bloque", id, bloque: parte } : { vista: "ficha", id, bloque: null };
 }
 
-const VISTAS = { alumnos: vistaAlumnos, ficha: vistaFicha, bloque: vistaBloque, datos: vistaDatos };
+const VISTAS = { alumnos: vistaAlumnos, ficha: vistaFicha, bloque: vistaBloque, datos: vistaDatos, marcar: vistaMarcar };
 
 // Si se redibuja entre que se aprieta y se suelta el botón del mouse, el clic se pierde: mejor esperar
 let apretado = false;
@@ -80,7 +82,6 @@ function pintar() {
     if (escrito && typeof escrito.desde === "number") volver.setSelectionRange(escrito.desde, escrito.hasta);
   }
   document.title = app.alumno() ? `${app.alumno().nombre} · Ficha de alumnos` : "Ficha de alumnos";
-  barra?.actualizar();
 }
 
 // ---------- Guardar ----------
@@ -142,15 +143,6 @@ function editarAlumno(id, editar, mensaje = "") {
   }, mensaje);
 }
 
-/** Lo mismo que hace el dictado, pero desde un botón. */
-function anotar(alumnoId, acciones, mensaje = "") {
-  return cambiar((estado) => {
-    const res = planificar(acciones, { estado, alumnoActivoId: alumnoId });
-    if (!res.ok) throw new Error(res.error);
-    return res.plan.ops;
-  }, mensaje);
-}
-
 async function recargar() {
   await cola;
   app.estado = await cargarEstado();
@@ -209,7 +201,6 @@ async function iniciar() {
     return;
   }
   app.estado.alumnos = app.estado.alumnos.map(completarAlumno);
-  barra = iniciarBarra(app);
   addEventListener("hashchange", () => {
     cerrarDialogo();
     pintar();

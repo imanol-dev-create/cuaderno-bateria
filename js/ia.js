@@ -1,58 +1,17 @@
-// Conexión con Gemini. No guarda nada. Son dos consultas distintas:
-// - `interpretar` pasa lo dictado a acciones.
-// - `responder` contesta preguntas con todo lo que dicen las fichas.
+// Conexión con Gemini. No guarda nada: devuelve lo que entendió y la pantalla decide.
 
-import { CATALOGO_SEMILLA } from "../data/catalogo-canciones.js";
 import {
-  construirPromptPreguntas, construirSystemPrompt, GEMINI_API_BASE, GEMINI_RESPONSE_SCHEMA, MODELOS_PARA_ANOTAR, MODELOS_PARA_CONTESTAR
+  construirPromptCanciones, construirPromptDatos, construirPromptPreguntas,
+  FORMATO_CANCIONES, FORMATO_DATOS, GEMINI_API_BASE, LIVIANO, MODELOS
 } from "../data/reglas-ia.js";
 import {
-  datosQueFaltan, detalleCancion, edadDe, faltaTipoDeBateria, marcasDeAlumno, NIVELES, nombrarLoQueFalta, textoBateria, textoEdad
+  cancionesConocidas, datosQueFaltan, detalleCancion, edadDe, faltaTipoDeBateria, marcasDeAlumno, NIVELES, nombrarLoQueFalta, textoBateria, textoEdad
 } from "./ficha.js";
 import { generarResumenParaIA, modulosById, nombreModuloConNumero, vistoDelModulo } from "./metodo-helper.js";
 import {
   diaDeHoy, enumerar, ESPORADICO, formatearFecha, hoyLocal, leerCumpleanos, minutosDe,
   nombreDeMes, nombreDiaPorId, normalizarTexto, TODOS_LOS_DIAS
 } from "./utils.js";
-
-let instrucciones = null;
-
-function obtenerInstrucciones() {
-  const canciones = () => CATALOGO_SEMILLA.map((c) => {
-    const alias = c.alias?.length ? ` (también: ${c.alias.join(", ")})` : "";
-    return `${c.titulo}${c.artista ? `, de ${c.artista}` : ""}${alias}`;
-  }).join("\n");
-  instrucciones ??= construirSystemPrompt(generarResumenParaIA(), canciones());
-  return instrucciones;
-}
-
-/** Contexto mínimo, con códigos cortos (a1, c1) en lugar de los identificadores internos. */
-export function construirContexto({ estado, alumnoActivoId }) {
-  const tablas = { alumnos: {}, canciones: {} };
-  const lista = estado.alumnos.map((a, i) => {
-    tablas.alumnos[`a${i + 1}`] = a.id;
-    return `a${i + 1}: ${a.nombre} (${nombreDiaPorId(a.dia).toLowerCase()}${a.archivado ? ", archivado" : ""})`;
-  });
-
-  const lineas = [`HOY: ${hoyLocal()}`];
-  const abierto = estado.alumnos.find((a) => a.id === alumnoActivoId);
-  if (abierto) {
-    const codigo = Object.keys(tablas.alumnos).find((k) => tablas.alumnos[k] === abierto.id);
-    const repertorio = abierto.repertorio.map((c, i) => {
-      tablas.canciones[`c${i + 1}`] = c.id;
-      return `c${i + 1}: ${[c.titulo, NIVELES[c.nivel].toLowerCase(), c.nota].filter(Boolean).join(", ")}`;
-    });
-    lineas.push(
-      `ALUMNO ABIERTO: ${codigo}, ${abierto.nombre}`,
-      `SU REPERTORIO, EN ORDEN: ${repertorio.join("; ") || "vacío"}`,
-      `CANCIONES QUE PIDIÓ: ${abierto.pedidos.map((p) => p.titulo).join("; ") || "ninguna"}`
-    );
-  } else {
-    lineas.push("ALUMNO ABIERTO: ninguno");
-  }
-  lineas.push(`ALUMNOS: ${lista.join("; ") || "ninguno todavía"}`);
-  return { texto: lineas.join("\n"), tablas };
-}
 
 // ---------- Fichas en texto, para contestar preguntas ----------
 
@@ -226,7 +185,7 @@ function explicarError(resp) {
   if (demoro) return "Google tardó demasiado en contestar. Probá de nuevo.";
   if (status === 0) return "No hay conexión a internet.";
   if (status === 429) return "Se llegó al límite gratis de Google por ahora. Esperá un minuto; si sigue igual, vuelve mañana.";
-  if (status === 404) return "Google cambió el modelo que usa el chat. Avisale a Claude para actualizarlo.";
+  if (status === 404) return "Google cambió el modelo que usa la app. Avisale a Claude para actualizarlo.";
   if (claveRechazada(resp)) return "Google no aceptó la clave. Revisala en Ajustes.";
   if (status === 400) return `Google no aceptó el pedido. Pasale este mensaje a Claude: ${datos?.error?.message || "error 400"}`;
   return `Google está con problemas (error ${status}). Probá de nuevo en un rato.`;
@@ -236,7 +195,8 @@ function explicarError(resp) {
  * Le pregunta al primer modelo y, si no puede contestar (sin cupo, saturado, lento), al siguiente.
  * Devuelve { ok, texto } o { ok: false, error }.
  */
-async function consultar(apiKey, modelos, instruccionesDeUso, turnos, formato = {}) {
+async function consultar(apiKey, instruccionesDeUso, turnos, formato = {}, modelos = MODELOS) {
+  if (!apiKey?.trim()) return { ok: false, faltaClave: true, error: "Falta poner tu clave gratis de Google en Ajustes." };
   const contents = turnos.flatMap((t) => [
     { role: "user", parts: [{ text: t.profesor }] },
     ...(t.ia ? [{ role: "model", parts: [{ text: t.ia }] }] : [])
@@ -264,36 +224,35 @@ async function consultar(apiKey, modelos, instruccionesDeUso, turnos, formato = 
   return resp.ok ? { ok: true, texto: leer(resp) } : { ok: false, error: explicarError(resp) };
 }
 
-/**
- * charla: [{ profesor, ia }] con las idas y vueltas anteriores de este mismo dictado (dudas o correcciones).
- * Devuelve { ok, acciones, pregunta, duda, tablas, crudo } o { ok: false, error }.
- */
-export async function interpretar({ apiKey, texto, charla = [], estado, alumnoActivoId }) {
-  if (!apiKey?.trim()) return { ok: false, faltaClave: true, error: "Falta poner tu clave gratis de Google en Ajustes." };
-
-  const contexto = construirContexto({ estado, alumnoActivoId });
-  const turnos = [...charla, { profesor: texto }].map((t, i) =>
-    (i === 0 ? { ...t, profesor: `${contexto.texto}\n\nIMANOL DICE:\n${t.profesor}` } : t));
-  const resp = await consultar(apiKey, MODELOS_PARA_ANOTAR, obtenerInstrucciones(), turnos, {
-    responseMimeType: "application/json",
-    responseSchema: GEMINI_RESPONSE_SCHEMA
-  });
+/** Para las tareas que devuelven campos: { ok, datos } o { ok: false, error, faltaClave }. */
+async function pedirCampos(apiKey, instruccionesDeUso, dicho, responseSchema) {
+  const resp = await consultar(apiKey, instruccionesDeUso, [{ profesor: dicho }], { responseMimeType: "application/json", responseSchema });
   if (!resp.ok) return resp;
-
   try {
-    const { acciones, pregunta, duda } = JSON.parse(resp.texto);
-    if (!Array.isArray(acciones)) throw new Error("sin acciones");
-    // Si hay algo para anotar, eso manda: se muestra antes de guardar y no se pierde nada
-    return { ok: true, acciones, pregunta: pregunta === true && acciones.length === 0, duda: duda || "", tablas: contexto.tablas, crudo: resp.texto };
+    return { ok: true, datos: JSON.parse(resp.texto) };
   } catch {
     return { ok: false, error: "No pude entender eso. Probá decirlo de otra forma." };
   }
 }
 
+/** Separa y escribe bien las canciones dictadas. Devuelve { ok, canciones: [{ titulo, artista }] }. */
+export async function separarCanciones({ apiKey, dicho, alumnos }) {
+  const conocidas = cancionesConocidas(alumnos).map((c) => `${c.titulo}${c.artista ? `, de ${c.artista}` : ""}`).join("\n");
+  const resp = await pedirCampos(apiKey, construirPromptCanciones(conocidas), dicho, FORMATO_CANCIONES);
+  if (!resp.ok) return resp;
+  const canciones = (resp.datos?.canciones || []).filter((c) => String(c?.titulo || "").trim());
+  return canciones.length > 0 ? { ok: true, canciones } : { ok: false, error: "No encontré ninguna canción en eso." };
+}
+
+/** Pasa a los casilleros de Datos lo que se contó todo junto. Devuelve { ok, datos }. */
+export function leerDatos({ apiKey, dicho }) {
+  return pedirCampos(apiKey, construirPromptDatos(hoyLocal()), dicho, FORMATO_DATOS);
+}
+
 /** previas: [{ profesor, ia }] con las preguntas anteriores, para entender "¿y los martes?". */
 export async function responder({ apiKey, pregunta, previas = [], estado, alumnoActivoId }) {
   const instruccionesDeUso = construirPromptPreguntas(generarResumenParaIA(), describirFichas({ estado, alumnoActivoId }));
-  const resp = await consultar(apiKey, MODELOS_PARA_CONTESTAR, instruccionesDeUso, [...previas, { profesor: pregunta }]);
+  const resp = await consultar(apiKey, instruccionesDeUso, [...previas, { profesor: pregunta }], {}, [LIVIANO]);
   if (!resp.ok) return resp;
   const respuesta = resp.texto.replaceAll("**", "");
   return respuesta ? { ok: true, respuesta } : { ok: false, error: "No pude contestar eso. Probá preguntarlo de otra forma." };
@@ -302,6 +261,6 @@ export async function responder({ apiKey, pregunta, previas = [], estado, alumno
 /** Una sola llamada mínima, para el botón "Probar" de Ajustes. */
 export async function probarConexion(apiKey) {
   if (!apiKey?.trim()) return { ok: false, mensaje: "Pegá primero la clave." };
-  const resp = await pedir(apiKey, MODELOS_PARA_CONTESTAR[0].id, { contents: [{ role: "user", parts: [{ text: "Respondé: OK" }] }] }, 15000);
+  const resp = await pedir(apiKey, LIVIANO.id, { contents: [{ role: "user", parts: [{ text: "Respondé: OK" }] }] }, 15000);
   return resp.ok ? { ok: true, mensaje: "Funciona. Ya podés dictar." } : { ok: false, mensaje: explicarError(resp) };
 }
