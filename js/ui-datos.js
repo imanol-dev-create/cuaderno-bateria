@@ -9,7 +9,7 @@ import { leerDatos } from "./ia.js";
 import { leerLS, LS_KEYS } from "./storage.js";
 import { selectorDeDia } from "./ui-alumnos.js";
 import { cabezaGrande } from "./ui-ficha.js";
-import { boton, clonar, el, enumerar, formatearFecha, generarId, normalizarFecha, normalizarTexto } from "./utils.js";
+import { boton, clonar, el, enumerar, formatearFecha, generarId, leerCumpleanos, normalizarFecha, normalizarTexto } from "./utils.js";
 
 export function vistaDatos(app) {
   const a = app.alumno();
@@ -18,19 +18,27 @@ export function vistaDatos(app) {
 
   const tarjeta = (nombre, enAmarillo, ...control) => el("section", { className: `dato ${enAmarillo ? "dato--falta" : ""}` }, el("h2", null, nombre), ...control);
 
-  // Cómo se muestra y cómo se guarda cada uno; el resto es texto tal cual
+  // Cómo se muestra y cómo se guarda cada uno; el resto es texto tal cual. `duda` dice qué contestar si no se entiende: nunca se guarda algo que después no sirve
   const especiales = {
     primeraClase: { mostrar: formatearFecha(a.datos.primeraClase, true), guardar: (x, v) => (x.datos.primeraClase = normalizarFecha(v)) },
-    edad: { mostrar: textoEdad(a.datos), guardar: (x, v) => ponerEdad(x.datos, v) },
-    cumpleanos: { mostrar: a.datos.cumpleanos, guardar: (x, v) => ponerCumpleanos(x.datos, v) },
+    edad: { mostrar: textoEdad(a.datos), duda: (v) => !/\d/.test(v) && "Escribí la edad con números, por ejemplo: 13", guardar: (x, v) => ponerEdad(x.datos, v) },
+    cumpleanos: { mostrar: a.datos.cumpleanos, duda: (v) => !leerCumpleanos(v) && "No entendí esa fecha. Escribila así: 24/12/2011", guardar: (x, v) => ponerCumpleanos(x.datos, v) },
     otrosInstrumentos: { mostrar: a.datos.otrosInstrumentos, guardar: (x, v) => (x.datos.otrosInstrumentos = limpiarInstrumentos(v)) }
   };
   const campoDeTexto = (d) => {
-    const { mostrar, guardar } = especiales[d.id] || { mostrar: a.datos[d.id], guardar: (x, v) => (x.datos[d.id] = v.trim()) };
+    const { mostrar, guardar, duda } = especiales[d.id] || { mostrar: a.datos[d.id], guardar: (x, v) => (x.datos[d.id] = v.trim()) };
     return tarjeta(d.nombre, falta(d), el("input", {
       type: "text", className: "dato__campo", "aria-label": d.nombre, "data-foco": d.id, placeholder: d.pregunta, value: mostrar, autocomplete: "off",
       onKeydown: irALaSiguiente,
-      onChange: (ev) => app.editarAlumno(a.id, (x) => guardar(x, ev.target.value), "Guardado")
+      onChange: (ev) => {
+        const problema = ev.target.value.trim() && duda?.(ev.target.value);
+        if (problema) {
+          app.avisar(problema);
+          setTimeout(() => ev.target.focus()); // Vuelve al casillero, con lo escrito, para corregirlo
+          return;
+        }
+        app.editarAlumno(a.id, (x) => guardar(x, ev.target.value), "Guardado");
+      }
     }));
   };
 

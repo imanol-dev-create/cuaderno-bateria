@@ -43,26 +43,32 @@ export function nombreDiaPorId(diaId) {
   return TODOS_LOS_DIAS.find((d) => d.id === diaId)?.nombre || diaId;
 }
 
+/** Deja igual todas las formas de separar números: "24/ 12 / 2011", "24.12.2011", "24 12 2011" y "24 del 12 del 2011" son 24/12/2011. */
+const juntarFecha = (texto) => String(texto ?? "").trim().toLowerCase().replace(/(\d)(?:\s*[/.–-]\s*|\s+(?:del?\s+)?)(?=\d)/g, "$1/");
+
+/** "11" es 2011 y "98" es 1998. */
+const anioEntero = (a) => (a.length === 4 ? Number(a) : Number(a) + (Number(a) > new Date().getFullYear() % 100 ? 1900 : 2000));
+
 /**
  * Las fechas de la ficha son aproximadas: alcanza con el mes o el año.
  * Devuelve "AAAA-MM" o "AAAA" si lo entiende; si no, deja el texto tal como vino ("hace mucho").
  */
 export function normalizarFecha(texto) {
   const original = String(texto ?? "").trim();
-  const t = original.toLowerCase();
+  const t = juntarFecha(original);
   const armar = (anio, mes) => (mes >= 1 && mes <= 12 ? `${anio}-${String(mes).padStart(2, "0")}` : original);
 
   let m = t.match(/^(\d{4})$/);
   if (m) return m[1];
-  m = t.match(/^(\d{4})-(\d{1,2})(-\d{1,2})?$/);
+  m = t.match(/^(\d{4})\/(\d{1,2})(\/\d{1,2})?$/);
   if (m) return armar(m[1], Number(m[2]));
-  m = t.match(/^(?:\d{1,2}[/-])?(\d{1,2})[/-](\d{4})$/);
-  if (m) return armar(m[2], Number(m[1]));
-  m = t.match(/^(?:\d{1,2} de )?([a-zñ]{3,})\.?(?: de| del)? (\d{4})$/);
+  m = t.match(/^(?:\d{1,2}\/)?(\d{1,2})\/(\d{4})$/) || t.match(/^\d{1,2}\/(\d{1,2})\/(\d{2})$/);
+  if (m) return armar(anioEntero(m[2]), Number(m[1]));
+  m = t.match(/^(?:\d{1,2} de )?([a-zñ]{3,})\.?(?: de| del)? (\d{4}|\d{2})$/);
   if (m) {
     const inicio = m[1].slice(0, 3).replace("set", "sep"); // "setiembre"
     const mes = MESES.findIndex((nombre) => nombre.startsWith(inicio));
-    if (mes !== -1) return armar(m[2], mes + 1);
+    if (mes !== -1) return armar(anioEntero(m[2]), mes + 1);
   }
   return original;
 }
@@ -91,21 +97,23 @@ export function minutosDe(texto) {
 
 /** Cumpleaños escrito como salga: "14 de marzo", "14/3", "14/03/2012". Devuelve { dia, mes, anio } (anio puede ser null) o null. */
 export function leerCumpleanos(texto) {
-  const t = String(texto || "").toLowerCase().replace(/^primero\b/, "1");
+  const t = juntarFecha(texto).replace(/^primero\b/, "1");
   const anioDe = (a) => {
-    if (!a) return null;
-    const actual = new Date().getFullYear();
-    const n = a.length === 4 ? Number(a) : Number(a) + (Number(a) > actual % 100 ? 1900 : 2000);
-    return n >= 1900 && n <= actual ? n : null;
+    const n = a ? anioEntero(a) : 0;
+    return n >= 1900 && n <= new Date().getFullYear() ? n : null;
   };
-  const armar = (dia, mes, anio) => (mes >= 1 && mes <= 12 && dia >= 1 && dia <= 31 ? { dia, mes, anio: anioDe(anio) } : null);
+  const mesDe = (nombre) => MESES.findIndex((mes) => mes.startsWith(nombre.slice(0, 3).replace("set", "sep"))) + 1;
+  // Que ese día exista en ese mes (2024 es bisiesto: el 29 de febrero vale)
+  const armar = (dia, mes, anio) => (mes >= 1 && dia >= 1 && new Date(2024, mes - 1, dia).getMonth() === mes - 1 ? { dia, mes, anio: anioDe(anio) } : null);
 
-  let m = t.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+  let m = t.match(/(\d{4})\/(\d{1,2})\/(\d{1,2})/);
   if (m) return armar(Number(m[3]), Number(m[2]), m[1]);
-  m = t.match(/(\d{1,2})(?:ro|°|º)?\s*(?:de\s+)?([a-zñ]{3,})\.?(?:,?\s*(?:de|del)\s+(?:a[nñ]o\s+)?(\d{4}|\d{2})\b|,?\s+(\d{4})\b)?/);
-  if (m) return armar(Number(m[1]), MESES.findIndex((nombre) => nombre.startsWith(m[2].slice(0, 3).replace("set", "sep"))) + 1, m[3] || m[4]);
-  m = t.match(/(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}|\d{2})\b)?/);
-  return m ? armar(Number(m[1]), Number(m[2]), m[3]) : null;
+  m = t.match(/(\d{1,2})(?:ro|°|º)?\s*(?:de\s+)?([a-zñ]{3,})\.?(?:,?\s*(?:de|del)\s+(?:a[nñ]o\s+)?(\d{4}|\d{2})\b|,?\s*(\d{4})\b)?/);
+  if (m && mesDe(m[2])) return armar(Number(m[1]), mesDe(m[2]), m[3] || m[4]);
+  m = t.match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2})\b)?/);
+  if (m) return armar(Number(m[1]), Number(m[2]), m[3]);
+  m = t.match(/([a-zñ]{3,})\s+(\d{1,2})\b/); // "diciembre 24"
+  return m ? armar(Number(m[2]), mesDe(m[1])) : null;
 }
 
 export function escribirCumpleanos({ dia, mes, anio }) {

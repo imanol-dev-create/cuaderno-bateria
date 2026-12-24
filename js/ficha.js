@@ -38,7 +38,7 @@ export const DATOS = [
   { id: "cumpleanos", nombre: "Cumpleaños", pregunta: "¿Cuándo cumplís?" },
   { id: "bateria", nombre: "Batería en casa", corto: "batería", pregunta: "¿Tenés batería?" },
   { id: "otrosInstrumentos", nombre: "Otros instrumentos", pregunta: "¿Tocás algún otro?" },
-  { id: "nivelInicial", nombre: "Con qué nivel llegó", corto: "nivel con que llegó", pregunta: "¿Desde cero? ¿Ya tocaba?" }
+  { id: "nivelInicial", nombre: "Con qué nivel llegó", corto: "nivel con que llegó", pregunta: "¿Ya tocabas antes?" }
 ];
 
 // ---------- Datos de un alumno ----------
@@ -218,7 +218,7 @@ export function completarDatos(alumno, dicho, alumnos) {
   const listo = [];
   for (const d of DATOS) {
     const valor = String(dicho[d.id] ?? "").trim();
-    if (!valor) continue;
+    if (!valor || (d.id === "cumpleanos" && !leerCumpleanos(valor))) continue;
     poner[d.id](valor);
     listo.push(d.corto || d.nombre.toLowerCase());
   }

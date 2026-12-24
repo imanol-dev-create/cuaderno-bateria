@@ -5,7 +5,7 @@ import {
   migrarDesdeV1, nombrarLoQueFalta, partirLista, ponerBateria, ponerCumpleanos, ponerEdad, prepararCambio, sacarRetirados, sugerirCanciones, sumarCancion, textoBateria
 } from "../js/ficha.js";
 import { bloqueDeModulo, itemsByRef, modulosById, retiradosDelMetodo, vistoDelModulo } from "../js/metodo-helper.js";
-import { formatearFecha, normalizarFecha } from "../js/utils.js";
+import { formatearFecha, leerCumpleanos, normalizarFecha } from "../js/utils.js";
 
 const alumno = (extra = {}) => completarAlumno({ id: "juana", nombre: "Juana Pérez", dia: "jue", orden: 0, ...extra });
 const cancion = (id, titulo, extra = {}) => ({ id, titulo, artista: "", fecha: "", nivel: 0, nota: "", ...extra });
@@ -232,6 +232,17 @@ test("edad y cumpleaños se juntan, en cualquier orden, y la edad se actualiza s
   assert.deepEqual([tres.cumpleanos, edadDe(tres, hoy)], ["15 de marzo", null]);
   ponerCumpleanos(tres, "", hoy);
   assert.equal(tres.cumpleanos, "");
+});
+
+test("cumpleaños: se entiende como se escriba", () => {
+  const conAnio = ["24/ 12 / 2011", "24/12/2011", "24-12-2011", "24.12.2011", "24 12 2011", "24/12/11", "24 del 12 del 2011", "24 de diciembre de 2011", "el 24 de diciembre del 2011", "24 dic. 2011", "2011-12-24"];
+  for (const t of conAnio) assert.deepEqual(leerCumpleanos(t), { dia: 24, mes: 12, anio: 2011 }, t);
+  for (const t of ["24 / 12", "24 12", "24 del 12", "24 de diciembre", "diciembre 24"]) assert.deepEqual(leerCumpleanos(t), { dia: 24, mes: 12, anio: null }, t);
+  for (const t of ["hola", "diciembre", "31/02/2011", "24/13/2011", ""]) assert.equal(leerCumpleanos(t), null, t);
+  // Lo que ya se había guardado sin entender se acomoda solo al abrir la app
+  const guardado = alumno({ datos: { cumpleanos: "24/ 12 / 2011" } });
+  assert.deepEqual([guardado.datos.cumpleanos, edadDe(guardado.datos, "2026-12-24")], ["24 de diciembre de 2011", 15]);
+  for (const t of ["03 / 2024", "3/ 3 / 2024", "marzo del 24", "3.2024"]) assert.equal(normalizarFecha(t), "2024-03", t);
 });
 
 test("cumpleaños: avisa toda la semana, y dice qué día", () => {
