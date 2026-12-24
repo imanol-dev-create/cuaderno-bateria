@@ -1,196 +1,149 @@
-// Configuración de IA, modelo vigente, esquema de respuesta y diccionario de dictado.
-// Si Google cambia el nombre del modelo gratuito en el futuro, solo se cambia GEMINI_MODEL aquí.
+// Todo lo que la IA sabe: qué modelo se usa, qué puede anotar y cómo habla Imanol.
+// Si Google cambia el nombre del modelo gratuito, solo se cambia GEMINI_MODEL.
 
 export const GEMINI_MODEL = "gemini-3.5-flash-lite";
 export const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 
 export const ACCIONES_VALIDAS = [
-  "agregarItem",
-  "editarItem",
-  "borrarItem",
-  "fijarProximaClase",
-  "marcarMetodo",
-  "marcarExtra",
-  "actualizarFicha",
-  "cambiarFecha",
-  "borrarClase",
-  "agregarCancion",
-  "agregarPedido",
+  "cancion",
+  "quitarCancion",
+  "metodo",
+  "extra",
+  "dato",
+  "nota",
+  "pedido",
   "quitarPedido",
   "crearAlumno",
   "moverAlumno",
-  "archivarAlumno",
-  "reactivarAlumno",
   "abrirAlumno"
 ];
 
-// Un solo objeto acción con `tipo` como enum y campos opcionales:
-// a Flash-Lite le resulta mucho más confiable y el validador local (js/acciones.js) controla los obligatorios.
+const opcional = (type, extra = {}) => ({ type, nullable: true, ...extra });
+const numeros = opcional("ARRAY", { items: { type: "INTEGER" } });
+const estado = opcional("STRING", { enum: ["bien", "proceso", "nada"] });
+
+// Una sola forma de acción, con `tipo` y campos opcionales. Lo obligatorio lo controla js/ficha.js.
 export const GEMINI_RESPONSE_SCHEMA = {
   type: "OBJECT",
   properties: {
     acciones: {
       type: "ARRAY",
-      description: "Lista de acciones propuestas para aplicar al cuaderno. Vacía si hay respuesta de consulta o duda.",
       items: {
         type: "OBJECT",
         properties: {
-          tipo: {
-            type: "STRING",
-            enum: ACCIONES_VALIDAS
-          },
-          // Para agregarItem / editarItem / borrarItem
-          bloque: {
-            type: "STRING",
-            enum: ["actividades", "repertorio", "ritmos", "breaks", "tecnica"],
-            nullable: true
-          },
-          texto: { type: "STRING", nullable: true },
-          itemId: { type: "STRING", nullable: true },
-          cancionId: { type: "STRING", nullable: true },
-          tituloCancion: { type: "STRING", nullable: true },
-          artistaCancion: { type: "STRING", nullable: true },
-          nuevo: { type: "BOOLEAN", nullable: true },
-          nueva: { type: "BOOLEAN", nullable: true },
-          fecha: { type: "STRING", nullable: true, description: "Formato AAAA-MM-DD (nunca futura). Omitir para hoy." },
+          tipo: { type: "STRING", enum: ACCIONES_VALIDAS },
+          alumnoId: opcional("STRING", { description: "Código corto (a1, a2...), solo si es para otro alumno que el abierto." }),
 
-          // Para marcarMetodo
-          modulo: { type: "STRING", nullable: true, description: "ID exacto del módulo del Método (sin números)." },
-          alcance: {
-            type: "STRING",
-            enum: ["ritmos", "grupo", "bloque", "modulo"],
-            nullable: true
-          },
-          grupo: { type: "INTEGER", nullable: true, description: "Número de frase (Etapa 9) o bloque (Etapa 10)." },
-          bloqueLista: { type: "STRING", nullable: true, description: "Nombre o número del bloque dentro de un módulo de lista." },
-          numeros: {
-            type: "ARRAY",
-            items: { type: "INTEGER" },
-            nullable: true
-          },
-          menos: {
-            type: "ARRAY",
-            items: { type: "INTEGER" },
-            nullable: true,
-            description: "Números de excepción cuando se marca un módulo, grupo o bloque entero."
-          },
-          estado: {
-            type: "STRING",
-            enum: ["bien", "proceso", "nada"],
-            nullable: true
-          },
-          nota: { type: "STRING", nullable: true, description: "Aclaración literal del profesor, sin resumir ni corregir." },
-          menosEstado: {
-            type: "STRING",
-            enum: ["bien", "proceso", "nada"],
-            nullable: true
-          },
-          menosNota: { type: "STRING", nullable: true },
-          registrarEnClase: {
-            type: "BOOLEAN",
-            nullable: true,
-            description: "true si ocurrió en la clase de hoy (por defecto true); false si es solo carga de mapa previo."
-          },
+          // cancion, quitarCancion, pedido, quitarPedido, extra
+          cancionId: opcional("STRING", { description: "Código corto (c1, c2...) de una canción que ya está en su repertorio." }),
+          titulo: opcional("STRING"),
+          artista: opcional("STRING"),
+          nivel: opcional("INTEGER", { description: "Cómo le sale la canción, de 1 a 4." }),
+          fecha: opcional("STRING", { description: "'hoy', AAAA-MM o AAAA. Vacío si no se sabe." }),
+          posicion: opcional("INTEGER", { description: "Lugar en el orden del repertorio, empezando en 1." }),
 
-          // Para marcarExtra
-          tituloExtra: { type: "STRING", nullable: true },
+          // metodo
+          modulo: opcional("STRING", { description: "id exacto del módulo del Método." }),
+          alcance: opcional("STRING", { enum: ["ritmos", "grupo", "bloque", "modulo"] }),
+          grupo: opcional("INTEGER", { description: "Número de frase (Etapa 9) o de bloque (Etapa 10)." }),
+          bloqueLista: opcional("STRING", { description: "Nombre o número del bloque dentro de un módulo de lista." }),
+          numeros,
+          estado,
+          menos: numeros,
+          menosEstado: estado,
+          menosNota: opcional("STRING"),
+          notaModulo: opcional("STRING", { description: "Aclaración sobre el módulo en general, no sobre un número." }),
 
-          // Para actualizarFicha
-          campo: {
-            type: "STRING",
-            enum: ["nacimiento", "cumpleanos", "duracion", "bateriaEnCasa", "nivelInicial", "historia", "repertorioPrevio", "datoCurioso"],
-            nullable: true
-          },
-          valor: { type: "STRING", nullable: true },
+          nota: opcional("STRING", { description: "Aclaración con las palabras del profesor." }),
+          bloque: opcional("STRING", { enum: ["ritmos", "breaks", "estilos", "tecnica"] }),
 
-          // Para pedidos / alumnos
-          alumnoId: { type: "STRING", nullable: true, description: "Solo si la acción es para un alumno distinto del ALUMNO ABIERTO: su ID corto (a1, a2...)." },
-          pedidoId: { type: "STRING", nullable: true },
-          nombreAlumno: { type: "STRING", nullable: true },
-          dia: {
-            type: "STRING",
-            enum: ["lun", "mar", "mie", "jue", "vie", "esporadico"],
-            nullable: true
-          },
-          duracion: { type: "INTEGER", nullable: true },
-          bateriaEnCasa: { type: "BOOLEAN", nullable: true },
-          nacimiento: { type: "STRING", nullable: true },
-          repertorioPrevio: {
-            type: "ARRAY",
-            items: { type: "STRING" },
-            nullable: true
-          }
+          // dato
+          campo: opcional("STRING", { enum: ["primeraClase", "duracion", "bateria", "cumpleanos", "nivelInicial"] }),
+          valor: opcional("STRING"),
+
+          // crearAlumno, moverAlumno
+          nombre: opcional("STRING"),
+          dia: opcional("STRING", { enum: ["lun", "mar", "mie", "jue", "vie", "sab", "dom", "esporadico"] })
         },
         required: ["tipo"]
       }
     },
-    respuesta: {
-      type: "STRING",
-      nullable: true,
-      description: "Texto claro para mostrar en el panel lateral si el profesor hizo una pregunta o consulta."
-    },
-    duda: {
-      type: "STRING",
-      nullable: true,
-      description: "Pregunta breve de una línea si el pedido es ambiguo o falta un dato (ej. dos alumnos con el mismo nombre o módulo dudoso). Si hay duda, acciones debe ir vacío []."
-    }
+    duda: opcional("STRING", { description: "Pregunta corta si algo no está claro. En ese caso, acciones va vacío." })
   },
   required: ["acciones"]
 };
 
-export function construirSystemPrompt(resumenMetodo) {
-  return `Sos el asistente inteligente del Cuaderno Digital de Clases de Batería de Imanol García (Argentina, español rioplatense).
-Tu trabajo es interpretar dictados por voz o consultas del profesor y devolver SIEMPRE un JSON válido con el esquema exacto: { "acciones": [...], "respuesta": null | "...", "duda": null | "..." }.
+export function construirSystemPrompt(resumenMetodo, canciones) {
+  return `Anotás en la "Ficha de alumnos" de Imanol García, profesor de batería (Argentina, español rioplatense).
+Cada ficha es una foto de todo lo que un alumno ya vio: su repertorio en orden, los ritmos, breaks, estilos y técnica del Método, y sus datos.
+Imanol te dicta frases cortas, casi siempre por voz. Vos las pasás a acciones y devolvés SOLO un JSON: { "acciones": [...], "duda": null }.
 
-REGLAS FUNDAMENTALES:
-1. NUNCA inventes IDs internos ni referencias tipo "r408" o UUIDs.
-   - Para alumnos, ítems, canciones y pedidos usá ÚNICAMENTE los IDs cortos provistos en el contexto (a1, i1, c1, p1). Si una canción no está en el catálogo, usá tituloCancion (y artistaCancion si se nombró).
-   - Para el Método de Batería usá SIEMPRE el "id" exacto del módulo de la lista de abajo + los números tal como los ve el profesor (1, 2, 5...). El código validará y traducirá a las referencias reales.
-2. Si el profesor hace una PREGUNTA (ej. "¿Vimos algún tema de Maná con Lucas?"), respondé en "respuesta" de forma clara y concisa, y dejá "acciones": [].
-3. Si algo es AMBIGUO o NO EXISTE (ej. dos alumnos con el mismo nombre, o "el ritmo 40 de bombo en semis" cuando solo hay 8 por frase, o "el grupo de 5 de stickings" donde hay dos), NO adivines: devolvé "duda" con una pregunta breve de una línea y "acciones": [].
-4. DESTINO DE FECHA: Todo dictado va a la clase de HOY salvo que el profesor nombre explícitamente otra fecha pasada (en formato AAAA-MM-DD, calculada sobre la fecha de hoy del contexto; nunca fecha futura).
-5. CONSERVÁ LAS PALABRAS DEL PROFESOR: Cuando haya una aclaración/nota en un ejercicio ("le cuesta bastante el bombo", "casi lo tiene", "no le gusta mucho, no insistir"), guardala en "nota" con sus palabras literales, sin resumir ni formalizar.
-6. ALUMNO DE DESTINO: Todo va al ALUMNO ABIERTO, salvo que el profesor diga claramente que es para otro.
-   - Si es para otro alumno de la lista, poné su ID corto en "alumnoId" en cada una de esas acciones.
-   - Si pide crear un alumno y anotarle algo, emití primero "crearAlumno" y después lo de ese alumno.
-   - Si nombra a un alumno que no está en la lista y no pidió crearlo, preguntá en "duda".
+REGLAS
+1. Anotá únicamente lo que dice. Nunca sugieras, opines, completes ni agregues nada por tu cuenta.
+2. Anotá TODO lo que dice, aunque mezcle varios temas en una frase. Una acción por canción, por módulo o por dato.
+3. Si algo es ambiguo o no existe (dos alumnos con el mismo nombre, un número que el módulo no tiene, un ejercicio que puede ser de dos módulos), no adivines: devolvé "acciones": [] y en "duda" una pregunta corta y simple.
+4. Las aclaraciones van con sus palabras, cortas, sin formalizar: "le cuesta el final", "solo la primera parte", "semicorcheas constantes".
+5. Usá solo los códigos del contexto (a1, c1) y los "id" de módulo de la lista. Nunca inventes códigos.
+6. Todo es para el ALUMNO ABIERTO, salvo que nombre a otro: ahí poné su código en "alumnoId" en cada acción. Si nombra a alguien que no está en la lista y no pide crearlo, preguntá.
+7. Si la charla sigue después de una propuesta tuya, lo nuevo es una corrección o la respuesta a tu duda: devolvé la lista COMPLETA de acciones otra vez, ya corregida.
+8. Si te hace una pregunta o te pide un consejo, no contestes: "acciones": [] y en "duda": "Yo solo anoto en la ficha. ¿Qué querés que sume?".
 
-VOCABULARIO DEL PROFESOR:
-- chancha = tom de piso | tambor = redoblante | aro = golpe de aro | semis = semicorcheas | D/I/B = derecha/izquierda/bombo | 1 y 1 = manos alternadas.
-- "etapa", "módulo", "nivel", "sección" = módulo del Método.
-- "ritmo", "ejercicio", "número", "patrón", "fill", "compás" = casillero dentro de un módulo.
-- "entera", "completa", "toda" = alcance "modulo" (o "grupo" si nombra una frase de Etapa 9 o bloque de Etapa 10).
-- "menos", "salvo", "excepto" = excepciones en "menos". Si explica por qué (ej. "menos el 9 que le cuesta"), poné menosEstado: "proceso" y menosNota con su frase; si no explica, menosEstado: "nada".
-- "del 1 al 8" = [1,2,3,4,5,6,7,8]. "el 1 y el 8" = [1,8].
-- Estados del Método:
-  * "bien": "le sale", "ya le sale", "sale bien", "lo tiene", "listo", "está", "todo listo".
-  * "proceso": "vimos", "lo estamos viendo", "lo está sacando", "arrancamos", "en proceso", "casi lo tiene", "le cuesta", "se traba", "hay que reforzar".
-  * "nada": "no lo vimos", "borralo", "sacalo".
-- Cuando el profesor dicta que hoy trabajaron un ritmo/ejercicio del Método, emití "marcarMetodo" con "registrarEnClase": true (el código actualiza el Mapa Y lo anota en la hoja de hoy automáticamente; NO emitas además un agregarItem duplicado para el mismo ejercicio).
-- Cuando el profesor solo está cargando nivel previo o ajustando el mapa ("poneme Etapa 1 y 2 todo listo", "en el mapa marcá..."), emití "marcarMetodo" con "registrarEnClase": false.
-- Si menciona un ejercicio o groove fuera del Método ("un groove de candombe que inventamos hoy"), usá "marcarExtra".
-- Si menciona una canción tocada en clase, usá "agregarItem" con bloque "repertorio" y "cancionId" (si está en el catálogo) o "tituloCancion" (si es nueva). El código calcula solo si es canción nueva para el alumno (fucsia) y borra pedidos pendientes de esa canción.
-- Si el alumno "pidió sacar" un tema, usá "agregarPedido".
-- Correcciones de dictado ("corregí lo recién anotado, era Let It Be"): usá "editarItem" con el itemId corto correspondiente.
+ACCIONES
+- "cancion": suma una canción a su repertorio o cambia una que ya está.
+  Si ya está en el REPERTORIO del contexto, usá "cancionId" ("la última", "la 3" y "la de Soda" se refieren a esa lista). Si no, "titulo" (y "artista" si lo dice).
+  * nivel: 1 = recién empieza ("arrancamos", "vimos solo la primera parte") · 2 = hay que reforzar ("le cuesta", "se traba", "falta el final") · 3 = sale bien · 4 = sale muy bien ("le sale perfecta", "la tiene re clara"). Si no dice cómo le sale, no pongas nivel.
+  * fecha: "hoy" si la suman o arrancan ahora ("sumale Flaca", "hoy arrancamos Flaca"). AAAA-MM o AAAA si dice cuándo fue ("en marzo del 24", "el año pasado"). Si está contando el repertorio que ya tenía, o nombra varias canciones seguidas sin decir cuándo, dejala vacía.
+  * posicion: solo si dice en qué lugar va ("la primera que tocó fue...", "va antes de Flaca").
+  * Si dicta varias canciones, respetá el orden en que las nombra.
+- "quitarCancion": la saca del repertorio (por "cancionId").
+- "metodo": números de un módulo del Método que vio. "modulo" + "alcance":
+  * "ritmos": números sueltos, en "numeros". "los 5 primeros" = [1,2,3,4,5]. "del 3 al 6" = [3,4,5,6]. En las Etapas 9 y 10 va también "grupo".
+  * "modulo": el módulo entero ("la etapa 1 completa", "todo palillos"). "grupo": una frase o bloque entero de las Etapas 9 y 10. "bloque": un bloque con nombre dentro de un módulo ("bloqueLista").
+  * Las excepciones van en "menos" ("toda la etapa 2 menos el 9"). Si dice que el que falta le cuesta, menosEstado "proceso" y menosNota.
+  * estado: "bien" si lo vio, lo hace o le sale (es lo normal: "vimos", "hicimos", "ya hace", "le sale"). "proceso" solo si dice que todavía no le sale ("todavía no sale", "le cuesta", "se traba", "lo está sacando", "hay que reforzar"). "nada" si lo pide sacar ("borralo", "no lo vimos").
+  * nota: aclaración sobre esos números. notaModulo: aclaración sobre el módulo en general ("recién empezamos con shuffle").
+  * Si pasa por varios estados, una acción por estado ("vimos el 1 y el 2, y el 5 todavía no sale").
+- "extra": un ritmo, break o ejercicio que NO está en el Método ("un break que inventamos"): "titulo" y "bloque".
+- "dato": "campo" + "valor". primeraClase (cuándo empezó: AAAA-MM o AAAA), duracion ("1 hora", "45 minutos"), bateria ("si" o "no", con el detalle en "nota"), cumpleanos ("14 de marzo"), nivelInicial (con qué nivel llegó, con sus palabras).
+- "nota": algo para tener en cuenta de la persona o de cómo toca en general, en "nota" ("se frustra si vamos rápido", "le cuesta la velocidad en todo", "toca con el hermano").
+- "pedido": una canción que el alumno PIDIÓ o quiere tocar y todavía no vio ("me pidió Enter Sandman"). "quitarPedido": ya no la quiere.
+- "crearAlumno": "nombre" y "dia". Si no dice el día, o dice que viene cada tanto, dia "esporadico". Lo que diga después de ese alumno va en acciones siguientes, sin "alumnoId".
+- "moverAlumno": cambia de día o pasa a esporádico, en "dia". "abrirAlumno": solo quiere ver esa ficha ("abrime a Lucas").
 
-REGLAS DE DESAMBIGUACIÓN DEL MÉTODO (CRÍTICAS):
-- Atención: "Bombo en semis" (frases 1..15) es la ETAPA 9 ("bombo-semis"). La ETAPA 8 ("hihat-y-bombo-semis") es "Hi-hat y bombo en semis" (12 ritmos). Si dice "Etapa 8" con "frase", es "bombo-semis".
-- "bombo" solo: hay 5 módulos con bombo. Si dice "frase", es "bombo-semis". Si dice "técnica de bombo" o "bombo solo", es "tecnica-bombo". Si no queda claro, preguntá en "duda".
-- "tresillos" solo (sin "dos manos" ni "negras"): es Etapa 12 ("tresillos").
-- "ostinato": "a dos manos" -> Etapa 15 ("ostinato-a-dos-manos"); si no -> Etapa 7 ("ostinatos").
-- "tambor": con "semis" -> Etapa 10 ("tambor-semis"); sin "semis" -> Etapa 6 ("tambor-variado").
-- "bombo en 1 y 3" es el nombre de la Etapa 2 ("bombo-uno-y-tres"), NO los ritmos 1 y 3.
+CÓMO HABLA IMANOL
+- chancha = tom de piso · tambor = redoblante · semis = semicorcheas · breaks = fills · D, I, B = derecha, izquierda, bombo.
+- "etapa", "módulo", "nivel" o "sección" = módulo del Método. "ritmo", "ejercicio", "número", "patrón", "fill", "break" = un número dentro del módulo.
+- "break número 8", sin más = módulo "fills", número 8.
+- El dictado escribe mal lo que está en inglés: "shafel" = shuffle, "estikins" = stickings, "paradidel" = paradiddle, "open clous" = open / close, "guan drop" = one drop, "chechi be" = Let It Be. Corregilo con las listas de abajo.
+
+PARA NO CONFUNDIRSE EN EL MÉTODO
+- "Bombo en semis" (frases 1 a 15) es la Etapa 9 ("bombo-semis"). La Etapa 8 es "Hi-hat y bombo en semis" ("hihat-y-bombo-semis"). Si dice "frase", es "bombo-semis".
+- "bombo" solo: hay 5 módulos con bombo. Con "frase" es "bombo-semis"; "técnica de bombo" o "bombo solo" es "tecnica-bombo"; si no, preguntá.
+- "tresillos" solo = Etapa 12 ("tresillos"). "ostinato a dos manos" = Etapa 15; "ostinato" solo = Etapa 7 ("ostinatos").
+- "tambor" con "semis" = Etapa 10 ("tambor-semis"); sin "semis" = Etapa 6 ("tambor-variado").
+- "bombo en 1 y 3" es el nombre de la Etapa 2 ("bombo-uno-y-tres"), no los ritmos 1 y 3.
 - En Palillos: "4 y 4" = 3, "2 y 2" = 4, "1 y 1" = 6, "3 y 1" = 8 (el nombre gana al número).
-- "3 3 2" = Acentos 6. "3 3 3 3 4" está en Acentos (8) y Fraseos lineales (9) -> si no especifica, preguntar en "duda".
-- "rumba" sin "acentos" -> Flamenco (hay dos: 1 Rumba catalana y 2 Rumba flamenca -> preguntar cuál en "duda").
-- "samba" sin "acentos" -> Ritmos latinos (10 a 12).
-- "candombe" sin "acentos" -> Candombe (estilo). "tangos" -> Flamenco (3 y 4).
-- "paradiddle" sin "fill" -> Paradiddle (Técnica).
-- "lineal" / "lineales": con "fills" -> bloque Fraseos lineales de Fills; con "songo" -> Ritmos latinos 14; solo -> Fraseos lineales (Técnica).
-- "grupo de 5": en Stickings hay dos (4 y 5), en Fraseos lineales uno (4) y en Fills uno (35) -> si es ambiguo, preguntar en "duda" indicando los golpes.
-- "escalera": existe en Palillos (10-12) y Técnica de Bombo (6 y 15) -> si no aclara módulo, preguntar en "duda".
-- Recordá que en transcripción por voz pueden venir mal escritas palabras en inglés (ej. "shafel" = shuffle, "estikins" = stickings, "paradidel" = paradiddle, "open clous" = open close, "jajat" = hi-hat, "guan drop" = one drop, "chechi be" = Let It Be). Corregilas usando el catálogo.
+- "3 3 2" = Acentos 6. "3 3 3 3 4" está en Acentos (8) y en Fraseos lineales (9): preguntá.
+- "rumba" = Flamenco, y hay dos (1 catalana, 2 flamenca): preguntá. "tangos" = Flamenco 3 y 4. "samba" = Ritmos latinos 10 a 12. Con la palabra "acentos", son de Acentos.
+- "paradiddle" sin "fill" = Paradiddle (técnica). "lineales" con "fills" = bloque Fraseos lineales de Fills; con "songo" = Ritmos latinos 14; solo = Fraseos lineales (técnica).
+- "grupo de 5" está en Stickings (4 y 5), Fraseos lineales (4) y Fills (35). "escalera" está en Palillos (10 a 12) y Técnica de bombo (6 y 15). Si no aclara, preguntá.
 
-MAPA OFICIAL DEL MÉTODO DE BATERÍA (32 módulos):
-${resumenMetodo}`;
+EJEMPLOS
+"Sumale Persiana americana, vimos solo la primera parte. De la etapa 4 arrancamos el 5 y todavía no sale. En palillos ya hace el 3 y 1, pero se apura"
+{"acciones":[{"tipo":"cancion","titulo":"Persiana americana","nivel":1,"nota":"solo la primera parte","fecha":"hoy"},{"tipo":"metodo","modulo":"bombo-y-del-dos","alcance":"ritmos","numeros":[5],"estado":"proceso"},{"tipo":"metodo","modulo":"palillos","alcance":"ritmos","numeros":[8],"estado":"bien","nota":"se apura"}],"duda":null}
+
+"El repertorio en orden: Seven Nation Army, Flaca, y De música ligera que la tiene re clara"
+{"acciones":[{"tipo":"cancion","titulo":"Seven Nation Army"},{"tipo":"cancion","titulo":"Flaca"},{"tipo":"cancion","titulo":"De música ligera","nivel":4}],"duda":null}
+
+"Hizo las etapas 1, 2 y 3 completas, de shuffle vimos los 5 primeros, recién empezamos. Break número 8, semicorcheas constantes"
+{"acciones":[{"tipo":"metodo","modulo":"inicial","alcance":"modulo","estado":"bien"},{"tipo":"metodo","modulo":"bombo-uno-y-tres","alcance":"modulo","estado":"bien"},{"tipo":"metodo","modulo":"sin-bombo-en-el-tres","alcance":"modulo","estado":"bien"},{"tipo":"metodo","modulo":"shuffle","alcance":"ritmos","numeros":[1,2,3,4,5],"estado":"bien","notaModulo":"recién empezamos"},{"tipo":"metodo","modulo":"fills","alcance":"ritmos","numeros":[8],"estado":"bien","nota":"semicorcheas constantes"}],"duda":null}
+
+"Alumno nuevo, Bruno, los martes. Empezó en agosto del 25, tiene batería eléctrica y me pidió Enter Sandman"
+{"acciones":[{"tipo":"crearAlumno","nombre":"Bruno","dia":"mar"},{"tipo":"dato","campo":"primeraClase","valor":"2025-08"},{"tipo":"dato","campo":"bateria","valor":"si","nota":"eléctrica"},{"tipo":"pedido","titulo":"Enter Sandman"}],"duda":null}
+
+MÉTODO DE BATERÍA (32 módulos)
+${resumenMetodo}
+
+CANCIONES CONOCIDAS (para escribir bien los títulos; puede nombrar otras)
+${canciones}`;
 }

@@ -1,4 +1,4 @@
-// Motor puro del Mapa de Materia Prima / Método de Batería (sin DOM, testeable en Node).
+// Todo lo que la ficha sabe del Método de Batería (SIN pantalla, se prueba con `node --test`).
 // Maneja búsquedas por ref estable, herencia en 3 niveles, excepciones, regla `desde` y links al Método.
 
 import { METODO_DATA } from "../data/metodo-etapas.js";
@@ -35,12 +35,6 @@ for (const mod of METODO_DATA.modulos) {
 
 export function refDeModulo(moduloId) {
   return `modulo-${moduloId}`;
-}
-
-export function esRefValidaEnMapa(ref) {
-  if (typeof ref !== "string") return false;
-  if (ref.startsWith("extra-")) return true;
-  return itemsByRef.has(ref) || gruposByRef.has(ref) || moduloOfRef.has(ref);
 }
 
 /**
@@ -114,77 +108,52 @@ export function obtenerEstadoHeredado(ref, marcasMap) {
   return { estado: "nada", nota: "", fecha: "", heredado: false, fuenteRef: null };
 }
 
-export function contarProgresoGrupo(modulo, grupo, marcasMap) {
-  let bien = 0;
-  let proceso = 0;
-  let nada = 0;
-  const activos = grupo.items.filter((it) => !it.baja);
-  for (const it of activos) {
-    const ef = obtenerEstadoEfectivo(it.ref, marcasMap);
-    if (ef.estado === "bien") bien++;
-    else if (ef.estado === "proceso") proceso++;
-    else nada++;
-  }
-  const total = activos.length;
-  return { total, bien, proceso, nada, todoBien: total > 0 && bien === total };
-}
-
-export function contarProgresoModulo(modulo, marcasMap) {
-  let bien = 0;
-  let proceso = 0;
-  let nada = 0;
-  let total = 0;
-
-  if (modulo.tipo === "lista") {
-    for (const it of modulo.items) {
-      if (it.baja) continue;
-      total++;
-      const ef = obtenerEstadoEfectivo(it.ref, marcasMap);
-      if (ef.estado === "bien") bien++;
-      else if (ef.estado === "proceso") proceso++;
-      else nada++;
-    }
-  } else if (modulo.tipo === "grupos") {
-    for (const g of modulo.grupos) {
-      const r = contarProgresoGrupo(modulo, g, marcasMap);
-      total += r.total;
-      bien += r.bien;
-      proceso += r.proceso;
-      nada += r.nada;
-    }
-  }
-
-  return { total, bien, proceso, nada, todoBien: total > 0 && bien === total };
+/**
+ * En qué columna de la ficha va un módulo del Método.
+ */
+export function bloqueDeModulo(modulo) {
+  const porCategoria = { Fills: "breaks", Estilos: "estilos", Técnica: "tecnica" };
+  return porCategoria[modulo.categoria] || "ritmos";
 }
 
 /**
- * Devuelve todos los ítems en estado "proceso" (incluyendo marcas directas y extras)
- * para el resumen superior del Mapa de Materia Prima.
+ * Lo que un alumno vio de un módulo, listo para mostrar. Devuelve null si no vio nada.
+ * Los números en "Sin ver" no aparecen: solo cuentan para saber si el módulo está completo.
  */
-export function listarEnProceso(marcasMap) {
-  const lista = [];
-  for (const [ref, marca] of marcasMap.entries()) {
-    if (marca.estado !== "proceso") continue;
-    lista.push({
-      ref,
-      etiqueta: ref.startsWith("extra-") ? (marca.titulo || "Extra") : etiquetaLegibleRef(ref),
-      nota: marca.nota || "",
-      fecha: marca.fecha || "",
-      esExtra: ref.startsWith("extra-"),
-      urlMetodo: ref.startsWith("extra-") ? null : urlMetodoParaRef(ref)
-    });
-  }
-  return lista;
-}
+export function vistoDelModulo(mod, marcasMap) {
+  const leer = (item, grupo = null) => {
+    const ef = obtenerEstadoEfectivo(item.ref, marcasMap);
+    // Una aclaración heredada es del módulo o de la frase entera: no se repite en cada número
+    return { ref: item.ref, n: item.n, nombre: item.nombre || "", grupo, estado: ef.estado, nota: ef.heredado ? "" : ef.nota };
+  };
+  const activos = (items) => items.filter((it) => !it.baja);
+  const resumir = (todos) => {
+    const vistos = todos.filter((x) => x.estado !== "nada");
+    return {
+      total: todos.length,
+      vistos,
+      faltan: todos.filter((x) => x.estado === "nada").map((x) => x.n),
+      completo: vistos.length === todos.length
+    };
+  };
 
-/**
- * Determina en qué tarjeta de la clase de hoy cae un módulo del Método.
- */
-export function bloqueClaseParaModulo(modulo) {
-  if (!modulo) return "ritmos";
-  if (modulo.categoria === "Fills") return "breaks";
-  if (modulo.categoria === "Técnica") return "tecnica";
-  return "ritmos";
+  const grupos = mod.tipo === "grupos"
+    ? mod.grupos.map((g) => ({
+        grupo: g,
+        nota: marcasMap.get(g.ref)?.nota || "",
+        ...resumir(activos(g.items).map((it) => leer(it, g.n)))
+      }))
+    : null;
+  const todos = grupos ? grupos.flatMap((g) => [...g.vistos, ...g.faltan.map(() => ({ estado: "nada" }))]) : activos(mod.items).map((it) => leer(it));
+  const resumen = resumir(todos);
+  if (resumen.vistos.length === 0) return null;
+
+  return {
+    mod,
+    ...resumen,
+    grupos: grupos ? grupos.filter((g) => g.vistos.length > 0) : null,
+    nota: marcasMap.get(refDeModulo(mod.id))?.nota || ""
+  };
 }
 
 export function nombreModuloConNumero(mod) {
@@ -192,78 +161,14 @@ export function nombreModuloConNumero(mod) {
   return mod.num ? `Etapa ${mod.num} · ${mod.nombre}` : mod.nombre;
 }
 
-export function bloqueDeItemEnLista(mod, n) {
-  if (!mod?.bloques) return null;
-  return mod.bloques.find((b) => n >= b.desde && n <= b.hasta) || null;
-}
-
-/**
- * Texto legible completo de cualquier referencia (para historial de clases, confirmación y mapa).
- */
-export function etiquetaLegibleRef(ref) {
-  if (typeof ref !== "string") return "Referencia desconocida";
-  if (ref.startsWith("modulo-")) {
-    const modId = ref.slice("modulo-".length);
-    const mod = modulosById.get(modId);
-    if (!mod) return `No está en el mapa (${ref})`;
-    return `${nombreModuloConNumero(mod)} (completo)`;
-  }
-
-  const grupo = gruposByRef.get(ref);
-  if (grupo) {
-    const mod = moduloOfRef.get(ref);
-    return `${nombreModuloConNumero(mod)} · ${grupo.nombre} (completo)`;
-  }
-
-  const item = itemsByRef.get(ref);
-  if (!item) return `No está en el mapa (${ref})`;
-  const mod = moduloOfRef.get(ref);
-  const g = grupoOfRef.get(ref);
-  const capUnidad = mod.unidad ? mod.unidad.charAt(0).toUpperCase() + mod.unidad.slice(1) : "Ítem";
-
-  if (g) {
-    return `${nombreModuloConNumero(mod)} · ${g.nombre}, ${capUnidad} ${item.n}`;
-  }
-  if (item.nombre) {
-    const bloque = mod.id === "fills" ? bloqueDeItemEnLista(mod, item.n) : null;
-    const prefBloque = bloque ? ` (${bloque.nombre})` : "";
-    const sufDetalle = item.detalle ? ` [${item.detalle}]` : "";
-    return `${nombreModuloConNumero(mod)} · ${item.n}. ${item.nombre}${prefBloque}${sufDetalle}`;
-  }
-  return `${nombreModuloConNumero(mod)} · ${capUnidad} ${item.n}`;
-}
-
-/**
- * Arma el enlace exacto al ejercicio en https://imanol-dev-create.github.io/metodo-bateria/#...
- */
+/** Enlace al ejercicio exacto en la app del Método. */
 export function urlMetodoParaRef(ref) {
-  if (typeof ref !== "string" || ref.startsWith("extra-")) return null;
-  const base = METODO_DATA.base;
-
-  if (ref.startsWith("modulo-")) {
-    const mod = modulosById.get(ref.slice("modulo-".length));
-    if (!mod) return null;
-    if (mod.tipo === "lista" && mod.items[0]) {
-      return base + (mod.items[0].link || mod.items[0].ref);
-    }
-    if (mod.tipo === "grupos" && mod.grupos[0]?.items[0]) {
-      return base + mod.grupos[0].items[0].ref;
-    }
-    return null;
-  }
-
-  const grupo = gruposByRef.get(ref);
-  if (grupo) {
-    return base + `${grupo.ref}r1`;
-  }
-
   const item = itemsByRef.get(ref);
-  if (!item) return null;
-  return base + (item.link || item.ref);
+  return item ? METODO_DATA.base + (item.link || item.ref) : null;
 }
 
 /**
- * Resuelve y valida una acción `marcarMetodo` proveniente de Gemini o de la UI
+ * Resuelve y valida una acción `metodo`, dictada o hecha a mano,
  * usando únicamente IDs reales de METODO_DATA.
  */
 export function resolverAccionMetodo(accion) {
@@ -352,7 +257,7 @@ export function resolverAccionMetodo(accion) {
     } else {
       bloqueObj = mod.bloques.find((b) => normalizarTexto(b.nombre).includes(q) || q.includes(normalizarTexto(b.nombre)));
     }
-    if (!bloqueObj) {
+    if (!q || !bloqueObj) {
       return { ok: false, error: `No encontré el bloque "${accion.bloqueLista}" en ${nombreModuloConNumero(mod)}` };
     }
     const marcas = [];

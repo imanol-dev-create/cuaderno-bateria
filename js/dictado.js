@@ -1,4 +1,4 @@
-// Dictado continuo por voz en Chrome (Web Speech API) sin duplicados.
+// Dictado continuo por voz en Chrome y Edge (Web Speech API) sin duplicados.
 // Algoritmo auditado: separa texto confirmado y provisorio, lee siempre desde event.resultIndex,
 // re-engancha tras 250ms si no se tocó Stop, tiene guardia anti-bucle y reintento progresivo en red.
 
@@ -21,6 +21,7 @@ export class ControladorDictado {
     this.tiemposReinicio = [];
     this.reintentosRed = 0;
     this.timerReinicio = null;
+    this.esperandoRed = false;
     this.alCerrar = null;
   }
 
@@ -30,7 +31,7 @@ export class ControladorDictado {
 
   iniciar(textoActualEnBarra = "") {
     if (!this.esCompatible()) {
-      this.onError("Este navegador no soporta dictado por voz. Usá Google Chrome en la notebook.");
+      this.onError("Este navegador no soporta dictado por voz. Usá Chrome o Edge en la notebook.");
       return false;
     }
     if (this.grabando) return true;
@@ -51,6 +52,7 @@ export class ControladorDictado {
     this.detenidoPorUsuario = true;
     clearTimeout(this.timerReinicio);
     this.timerReinicio = null;
+    this.esperandoRed = false;
 
     if (this.recognition) {
       try {
@@ -88,7 +90,7 @@ export class ControladorDictado {
       this.detenidoPorUsuario = true;
       this.grabando = false;
       this.onEstado("error");
-      this.onError("El micrófono se reinició demasiadas veces seguidas. Revisá el permiso o el micrófono en Chrome.");
+      this.onError("El micrófono se reinició demasiadas veces seguidas. Revisá el permiso o el micrófono.");
       return;
     }
     this.tiemposReinicio.push(ahora);
@@ -128,7 +130,11 @@ export class ControladorDictado {
         if (this.reintentosRed < esperas.length && !this.detenidoPorUsuario) {
           const espera = esperas[this.reintentosRed++];
           clearTimeout(this.timerReinicio);
-          this.timerReinicio = setTimeout(() => this._arrancarSesion(), espera);
+          this.esperandoRed = true;
+          this.timerReinicio = setTimeout(() => {
+            this.esperandoRed = false;
+            this._arrancarSesion();
+          }, espera);
           return;
         }
         this.detenidoPorUsuario = true;
@@ -141,7 +147,7 @@ export class ControladorDictado {
         this.detenidoPorUsuario = true;
         this.grabando = false;
         this.onEstado("error");
-        this.onError("Permiso de micrófono bloqueado. Tocá el ícono de candado/ajustes a la izquierda de la dirección en Chrome y habilitá el micrófono.");
+        this.onError("Permiso de micrófono bloqueado. Tocá el ícono de candado/ajustes a la izquierda de la dirección y habilitá el micrófono.");
         return;
       }
       if (err === "audio-capture") {
@@ -167,6 +173,7 @@ export class ControladorDictado {
       // Re-enganche automático tras 250ms si sigue grabando. Esta sesión ya terminó: si se toca
       // Frenar en el medio, no hay nada que frenar y se cierra en el momento
       this.recognition = null;
+      if (this.esperandoRed) return; // Ya hay un reintento programado, con su propia espera
       clearTimeout(this.timerReinicio);
       this.timerReinicio = setTimeout(() => {
         if (!this.detenidoPorUsuario) this._arrancarSesion();

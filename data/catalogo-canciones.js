@@ -1,6 +1,5 @@
-// Catálogo semilla de 127 canciones del estudio.
-// Al iniciar, la app agrega a IndexedDB las que falten (comparando por título normalizado)
-// y nunca borra ni pisa las canciones que ya existen en tu base local.
+// Catálogo de 127 canciones del estudio. Sirve para escribir bien los títulos al dictar:
+// si la canción está acá, la ficha usa este título y este artista. Se puede sumar cualquier otra.
 
 export const CATALOGO_SEMILLA = [
   {

@@ -1,0 +1,230 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  completarAlumno, crearMarca, datosQueFaltan, identificarCancion, marcasDeAlumno,
+  migrarDesdeV1, nombreDePila, planificar, prepararCambio
+} from "../js/ficha.js";
+import { construirSystemPrompt } from "../data/reglas-ia.js";
+import { bloqueDeModulo, modulosById, vistoDelModulo } from "../js/metodo-helper.js";
+import { formatearFecha, hoyLocal, normalizarFecha } from "../js/utils.js";
+
+const MES = hoyLocal().slice(0, 7);
+const alumno = (extra = {}) => completarAlumno({ id: "juana", nombre: "Juana Pérez", dia: "jue", orden: 0, ...extra });
+const cancion = (id, titulo, extra = {}) => ({ id, titulo, artista: "", fecha: "", nivel: 0, nota: "", ...extra });
+
+/** Aplica el plan sobre una copia del estado, como lo haría la base de datos. */
+function aplicar(estado, ops) {
+  const nuevo = { alumnos: [...estado.alumnos], marcas: [...estado.marcas] };
+  const clave = { alumnos: "id", marcas: "key" };
+  for (const o of ops) {
+    const key = o.op === "put" ? o.value[clave[o.store]] : o.key;
+    nuevo[o.store] = nuevo[o.store].filter((r) => r[clave[o.store]] !== key);
+    if (o.op === "put") nuevo[o.store].push(o.value);
+  }
+  return nuevo;
+}
+
+function dictar(acciones, estado = { alumnos: [alumno()], marcas: [] }, opciones = {}) {
+  const res = planificar(acciones, { estado, alumnoActivoId: "juana", ...opciones });
+  if (!res.ok) return res;
+  const despues = aplicar(estado, res.plan.ops);
+  return { ...res, despues, juana: despues.alumnos.find((a) => a.id === "juana") };
+}
+
+const numerosVistos = (estado, modulo, alumnoId = "juana") =>
+  vistoDelModulo(modulosById.get(modulo), marcasDeAlumno(estado.marcas, alumnoId))?.vistos.map((v) => v.n) || [];
+
+test("repertorio: suma en orden, con fecha de hoy, nivel y aclaración", () => {
+  const { juana } = dictar([
+    { tipo: "cancion", titulo: "seven nation army" },
+    { tipo: "cancion", titulo: "persiana americana", nivel: 1, nota: "solo la primera parte", fecha: "hoy" }
+  ]);
+  assert.deepEqual(juana.repertorio.map((c) => c.titulo), ["Seven nation army", "Persiana americana"]);
+  assert.equal(juana.repertorio[0].fecha, "");
+  assert.deepEqual([juana.repertorio[1].fecha, juana.repertorio[1].nivel, juana.repertorio[1].nota], [MES, 1, "solo la primera parte"]);
+});
+
+test("repertorio: repetir una canción la actualiza, no la duplica ni le cambia la fecha", () => {
+  const estado = { alumnos: [alumno({ repertorio: [cancion("1", "Flaca", { fecha: "2024-05", nivel: 2, nota: "le cuesta el final" })] })], marcas: [] };
+  const { juana } = dictar([{ tipo: "cancion", titulo: "FLACA", nivel: 4, fecha: "hoy" }], estado);
+  assert.equal(juana.repertorio.length, 1);
+  assert.deepEqual({ ...juana.repertorio[0] }, cancion("1", juana.repertorio[0].titulo, { fecha: "2024-05", nivel: 4 }));
+});
+
+test("los títulos se escriben como en el catálogo o como ya los tiene otro alumno", () => {
+  assert.equal(identificarCancion("let it be", "", []).titulo, "Let It Be");
+  assert.equal(identificarCancion("TEMA PROPIO", "", [alumno({ repertorio: [cancion("1", "Tema Propio")] })]).titulo, "Tema Propio");
+});
+
+test("repertorio: cambiar de lugar, corregir por código y quitar", () => {
+  const repertorio = [cancion("1", "Tema A"), cancion("2", "Tema B"), cancion("3", "Tema C")];
+  const estado = { alumnos: [alumno({ repertorio })], marcas: [] };
+  const tablas = { alumnos: {}, canciones: { c1: "1", c2: "2", c3: "3" } };
+  const { juana } = dictar([
+    { tipo: "cancion", cancionId: "c3", posicion: 1 },
+    { tipo: "cancion", cancionId: "c1", titulo: "Tema Nuevo" },
+    { tipo: "quitarCancion", cancionId: "c2" }
+  ], estado, { tablas });
+  assert.deepEqual(juana.repertorio.map((c) => [c.id, c.titulo]), [["3", "Tema C"], ["1", "Tema Nuevo"]]);
+});
+
+test("pedidos: sumar la canción al repertorio la saca de los pedidos", () => {
+  const pedido = dictar([{ tipo: "pedido", titulo: "Enter Sandman" }]);
+  assert.equal(pedido.juana.pedidos.length, 1);
+  const { juana } = dictar([{ tipo: "cancion", titulo: "enter sandman", fecha: "hoy" }], pedido.despues);
+  assert.deepEqual([juana.pedidos.length, juana.repertorio.length], [0, 1]);
+});
+
+test("Método: números sueltos, módulo entero con excepción y aclaraciones", () => {
+  const { despues, juana, plan } = dictar([
+    { tipo: "metodo", modulo: "shuffle", alcance: "ritmos", numeros: [1, 2, 3, 4, 5], notaModulo: "recién empezamos" },
+    { tipo: "metodo", modulo: "bombo-uno-y-tres", alcance: "modulo", estado: "bien", menos: [9], menosEstado: "proceso", menosNota: "le cuesta el bombo" },
+    { tipo: "metodo", modulo: "fills", alcance: "ritmos", numeros: [8], nota: "semicorcheas constantes" }
+  ]);
+  assert.deepEqual(numerosVistos(despues, "shuffle"), [1, 2, 3, 4, 5]);
+  assert.equal(juana.aclaraciones.shuffle, "recién empezamos");
+  const etapa2 = vistoDelModulo(modulosById.get("bombo-uno-y-tres"), marcasDeAlumno(despues.marcas, "juana"));
+  assert.equal(etapa2.completo, true);
+  assert.deepEqual(etapa2.vistos.filter((v) => v.estado === "proceso").map((v) => [v.n, v.nota]), [[9, "le cuesta el bombo"]]);
+  assert.deepEqual([...new Set(plan.renglones.map((r) => r.bloque))], ["ritmos", "breaks"]);
+});
+
+test("Método: 'sin ver' borra la marca, y dentro de un módulo entero deja la excepción", () => {
+  const uno = dictar([{ tipo: "metodo", modulo: "shuffle", numeros: [1, 2] }]);
+  const dos = dictar([{ tipo: "metodo", modulo: "shuffle", numeros: [2], estado: "nada" }], uno.despues);
+  assert.deepEqual(numerosVistos(dos.despues, "shuffle"), [1]);
+  assert.equal(dos.despues.marcas.length, 1);
+
+  const todo = dictar([{ tipo: "metodo", modulo: "inicial", alcance: "modulo" }]);
+  const menos = dictar([{ tipo: "metodo", modulo: "inicial", numeros: [6], estado: "nada" }], todo.despues);
+  assert.deepEqual(numerosVistos(menos.despues, "inicial"), [1, 2, 3, 4, 5]);
+});
+
+test("Método: lo que no vio no aparece, y las frases se muestran por separado", () => {
+  const { despues } = dictar([{ tipo: "metodo", modulo: "bombo-semis", alcance: "grupo", grupo: 3 }, { tipo: "metodo", modulo: "bombo-semis", grupo: 5, numeros: [1, 2] }]);
+  const marcas = marcasDeAlumno(despues.marcas, "juana");
+  assert.equal(vistoDelModulo(modulosById.get("jazz"), marcas), null);
+  const v = vistoDelModulo(modulosById.get("bombo-semis"), marcas);
+  assert.deepEqual(v.grupos.map((g) => [g.grupo.n, g.completo, g.vistos.length]), [[3, true, 8], [5, false, 2]]);
+});
+
+test("un número que no existe frena todo el lote", () => {
+  const res = dictar([{ tipo: "cancion", titulo: "Flaca" }, { tipo: "metodo", modulo: "inicial", numeros: [40] }]);
+  assert.equal(res.ok, false);
+  assert.match(res.error, /40/);
+});
+
+test("cada módulo cae en una columna", () => {
+  const cuenta = {};
+  for (const m of modulosById.values()) cuenta[bloqueDeModulo(m)] = (cuenta[bloqueDeModulo(m)] || 0) + 1;
+  assert.deepEqual(cuenta, { ritmos: 16, breaks: 2, estilos: 7, tecnica: 7 });
+});
+
+test("ejercicios que no están en el Método", () => {
+  const uno = dictar([{ tipo: "extra", titulo: "Break de la murga", bloque: "breaks", nota: "lo inventamos" }]);
+  assert.deepEqual([uno.despues.marcas[0].titulo, uno.despues.marcas[0].bloque], ["Break de la murga", "breaks"]);
+  const dos = dictar([{ tipo: "extra", titulo: "break de la murga", estado: "proceso" }], uno.despues);
+  assert.deepEqual([dos.despues.marcas.length, dos.despues.marcas[0].bloque, dos.despues.marcas[0].estado], [1, "breaks", "proceso"]);
+  assert.equal(dictar([{ tipo: "extra", titulo: "Break de la murga", estado: "nada" }], uno.despues).despues.marcas.length, 0);
+});
+
+test("datos, notas y lo que falta", () => {
+  assert.equal(datosQueFaltan(alumno()).length, 5);
+  const { juana } = dictar([
+    { tipo: "dato", campo: "primeraClase", valor: "marzo de 2024" },
+    { tipo: "dato", campo: "bateria", valor: "sí", nota: "eléctrica" },
+    { tipo: "nota", nota: "Se frustra si vamos rápido" },
+    { tipo: "nota", nota: "se frustra si vamos rapido" }
+  ]);
+  assert.deepEqual([juana.datos.primeraClase, juana.datos.bateria, juana.datos.bateriaDetalle], ["2024-03", "si", "eléctrica"]);
+  assert.equal(juana.notas.length, 1);
+  assert.equal(datosQueFaltan(juana).length, 3);
+});
+
+test("alumno nuevo: lo que sigue es para él, y no se repiten nombres", () => {
+  const { plan, despues, juana } = dictar([
+    { tipo: "crearAlumno", nombre: "Bruno Gómez", dia: "mar" },
+    { tipo: "cancion", titulo: "Flaca" },
+    { tipo: "metodo", modulo: "inicial", alcance: "modulo" }
+  ]);
+  const bruno = despues.alumnos.find((a) => a.nombre === "Bruno Gómez");
+  assert.equal(plan.abrir, bruno.id);
+  assert.equal(bruno.repertorio.length, 1);
+  assert.equal(juana.repertorio.length, 0);
+  assert.equal(numerosVistos(despues, "inicial", bruno.id).length, 6);
+  assert.equal(dictar([{ tipo: "crearAlumno", nombre: "juana perez" }]).ok, false);
+});
+
+test("otro alumno por su código, y pasar de fijo a esporádico y vuelta", () => {
+  const estado = { alumnos: [alumno(), alumno({ id: "lucas", nombre: "Lucas" })], marcas: [] };
+  const tablas = { alumnos: { a1: "juana", a2: "lucas" }, canciones: {} };
+  const uno = dictar([{ tipo: "cancion", titulo: "Flaca", alumnoId: "a2" }, { tipo: "moverAlumno", dia: "esporadico" }], estado, { tablas });
+  assert.equal(uno.despues.alumnos.find((a) => a.id === "lucas").repertorio.length, 1);
+  assert.deepEqual([uno.juana.dia, uno.juana.repertorio.length], ["esporadico", 0]);
+  assert.equal(dictar([{ tipo: "moverAlumno", dia: "dom" }], uno.despues, { tablas }).juana.dia, "dom");
+  assert.equal(dictar([{ tipo: "cancion", titulo: "Flaca", alumnoId: "a9" }], estado, { tablas }).ok, false);
+});
+
+test("planificar no toca los datos, y Deshacer vuelve exactamente a lo anterior", () => {
+  const estado = { alumnos: [alumno({ repertorio: [cancion("1", "Flaca")] })], marcas: [crearMarca("juana", "modulo-inicial", "bien")] };
+  const foto = JSON.stringify(estado);
+  const { plan, despues } = dictar([
+    { tipo: "cancion", titulo: "Flaca", nivel: 3 },
+    { tipo: "metodo", modulo: "inicial", alcance: "modulo", estado: "nada" },
+    { tipo: "crearAlumno", nombre: "Bruno" }
+  ], estado);
+  assert.equal(JSON.stringify(estado), foto);
+  assert.equal(despues.marcas.length, 0);
+  assert.equal(JSON.stringify(aplicar(despues, plan.deshacer)), foto);
+});
+
+test("guardar algo que ya estaba igual no genera cambios", () => {
+  const estado = { alumnos: [alumno()], marcas: [] };
+  assert.equal(prepararCambio([{ store: "alumnos", op: "put", value: alumno() }], estado).ops.length, 0);
+});
+
+test("fechas aproximadas", () => {
+  const casos = {
+    "2024": "2024", "2024-3": "2024-03", "2024-03-15": "2024-03", "03/2024": "2024-03", "15/3/2024": "2024-03",
+    "marzo 2024": "2024-03", "Marzo de 2024": "2024-03", "mar 2024": "2024-03", "14 de marzo de 2024": "2024-03",
+    "setiembre 2023": "2023-09", "hace como dos años": "hace como dos años", "2024-15": "2024-15", "": ""
+  };
+  for (const [entra, sale] of Object.entries(casos)) assert.equal(normalizarFecha(entra), sale, entra);
+  assert.equal(formatearFecha("2024-03"), "mar 2024");
+  assert.equal(formatearFecha("2024-03", true), "marzo de 2024");
+  assert.equal(formatearFecha("hace mucho"), "hace mucho");
+  assert.equal(formatearFecha("2024-15"), "2024-15");
+});
+
+test("a Google solo va el nombre de pila", () => {
+  assert.equal(nombreDePila("Juana Pérez"), "Juana");
+  assert.equal(nombreDePila("El Negro Sosa"), "El Negro");
+});
+
+test("datos de la versión anterior: el repertorio sale de las clases, en orden", () => {
+  const { alumnos, marcas } = migrarDesdeV1({
+    alumnos: [{
+      id: "juana", nombre: "Juana", dia: "jue", orden: 2, estado: "archivado",
+      ficha: { nacimiento: "", cumpleanos: "14/03", duracion: 60, bateriaEnCasa: true, nivelInicial: "Desde cero", historia: "Toca con el hermano", repertorioPrevio: ["s1"], datosCuriosos: [{ id: "d1", texto: "Le encanta Nirvana" }] }
+    }],
+    canciones: [{ id: "s1", titulo: "Seven Nation Army", artista: "The White Stripes" }, { id: "s2", titulo: "Flaca", artista: "" }],
+    clases: [
+      { id: "c2", alumnoId: "juana", fecha: "2026-12-20", items: [{ bloque: "repertorio", cancionId: "s2", texto: "Flaca", nota: "falta el final" }, { bloque: "repertorio", texto: "Tema suelto" }] },
+      { id: "c1", alumnoId: "juana", fecha: "2026-11-05", items: [{ bloque: "repertorio", cancionId: "s2", texto: "Flaca" }, { bloque: "ritmos", texto: "Etapa 1" }] }
+    ],
+    marcas: [{ key: "juana::r1", alumnoId: "juana", ref: "r1", estado: "bien" }, { key: "juana::extra-1", alumnoId: "juana", ref: "extra-1", estado: "bien", titulo: "Groove" }],
+    pedidos: [{ id: "p1", cancion: "Enter Sandman", alumnoId: "juana" }, { id: "p2", cancion: "Suelto", alumnoId: null }]
+  });
+  const [a] = alumnos;
+  assert.deepEqual(a.repertorio.map((c) => [c.titulo, c.fecha, c.nota]), [["Seven Nation Army", "", ""], ["Flaca", "2026-11", "falta el final"], ["Tema suelto", "2026-12", ""]]);
+  assert.deepEqual([a.archivado, a.datos.duracion, a.datos.bateria, a.datos.cumpleanos, a.datos.nivelInicial], [true, "1 hora", "si", "14/03", "Desde cero"]);
+  assert.deepEqual(a.notas.map((n) => n.texto), ["Toca con el hermano", "Le encanta Nirvana"]);
+  assert.deepEqual(a.pedidos.map((p) => p.titulo), ["Enter Sandman"]);
+  assert.equal(marcas[1].bloque, "ritmos");
+});
+
+test("los ejemplos que se le muestran a la IA son acciones válidas", () => {
+  const ejemplos = construirSystemPrompt("", "").split("\n").filter((l) => l.startsWith('{"acciones"'));
+  assert.equal(ejemplos.length, 4);
+  for (const linea of ejemplos) assert.equal(dictar(JSON.parse(linea).acciones).ok, true, linea);
+});

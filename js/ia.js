@@ -1,254 +1,128 @@
-// Cliente de Gemini Flash-Lite con salida JSON estructurada, tablas de IDs cortos,
-// timeout de 30s, reintento automático en 500/503 y prueba rápida de conexión.
+// Conexión con Gemini: manda lo dictado y devuelve acciones. No guarda nada.
+// De los alumnos solo sale el nombre de pila (y, del que está abierto, los títulos de sus canciones).
 
-import {
-  GEMINI_API_BASE,
-  GEMINI_MODEL,
-  GEMINI_RESPONSE_SCHEMA,
-  construirSystemPrompt
-} from "../data/reglas-ia.js";
-import { generarResumenParaIA, listarEnProceso } from "./metodo-helper.js";
-import { calcularRepertorioAlumno } from "./acciones.js";
+import { CATALOGO_SEMILLA } from "../data/catalogo-canciones.js";
+import { GEMINI_API_BASE, GEMINI_MODEL, GEMINI_RESPONSE_SCHEMA, construirSystemPrompt } from "../data/reglas-ia.js";
+import { NIVELES, nombreDePila } from "./ficha.js";
+import { generarResumenParaIA } from "./metodo-helper.js";
 import { hoyLocal, nombreDiaPorId } from "./utils.js";
 
-const TIMEOUT_MS = 30000;
-let systemPromptCache = null;
+let instrucciones = null;
 
-function obtenerSystemPrompt() {
-  if (!systemPromptCache) {
-    systemPromptCache = construirSystemPrompt(generarResumenParaIA());
-  }
-  return systemPromptCache;
+function obtenerInstrucciones() {
+  const canciones = () => CATALOGO_SEMILLA.map((c) => {
+    const alias = c.alias?.length ? ` (también: ${c.alias.join(", ")})` : "";
+    return `${c.titulo}${c.artista ? `, de ${c.artista}` : ""}${alias}`;
+  }).join("\n");
+  instrucciones ??= construirSystemPrompt(generarResumenParaIA(), canciones());
+  return instrucciones;
 }
 
-/**
- * Construye el contexto compacto + tablas de IDs cortos (a1, i1, c1, p1) para que Gemini
- * nunca invente UUIDs y js/acciones.js pueda validar todo contra estas tablas.
- */
-export function construirContextoParaIA({ estado, alumnoActivoId, fechaHoy = hoyLocal(), historialChat = [] }) {
-  const tablasCortas = { alumnos: {}, items: {}, canciones: {}, pedidos: {} };
-
-  const listaAlumnos = estado.alumnos.map((a, idx) => {
-    const sid = `a${idx + 1}`;
-    tablasCortas.alumnos[sid] = a.id;
-    return `${sid}: ${a.nombre} (${nombreDiaPorId(a.dia)}, ${a.estado})`;
+/** Contexto mínimo, con códigos cortos (a1, c1) en lugar de los identificadores internos. */
+export function construirContexto({ estado, alumnoActivoId }) {
+  const tablas = { alumnos: {}, canciones: {} };
+  const lista = estado.alumnos.map((a, i) => {
+    tablas.alumnos[`a${i + 1}`] = a.id;
+    return `a${i + 1}: ${nombreDePila(a.nombre)} (${nombreDiaPorId(a.dia).toLowerCase()}${a.archivado ? ", archivado" : ""})`;
   });
 
-  const listaCanciones = estado.canciones.map((c, idx) => {
-    const sid = `c${idx + 1}`;
-    tablasCortas.canciones[sid] = c.id;
-    const al = c.alias?.length ? ` [alias: ${c.alias.join(", ")}]` : "";
-    return `${sid}: ${c.titulo}${c.artista ? ` — ${c.artista}` : ""}${al}`;
-  });
-
-  const listaPedidos = estado.pedidos.map((p, idx) => {
-    const sid = `p${idx + 1}`;
-    tablasCortas.pedidos[sid] = p.id;
-    return `${sid}: "${p.cancion}" (${p.alumnoNombre || "General"}, ${p.fecha})`;
-  });
-
-  let seccionAlumno = "ALUMNO ABIERTO: ninguno.";
-  if (alumnoActivoId) {
-    const al = estado.alumnos.find((a) => a.id === alumnoActivoId);
-    if (al) {
-      const clasesAl = estado.clases
-        .filter((c) => c.alumnoId === al.id)
-        .sort((a, b) => b.fecha.localeCompare(a.fecha));
-      const claseHoy = clasesAl.find((c) => c.fecha === fechaHoy);
-      const recientes = clasesAl.filter((c) => c.fecha !== fechaHoy).slice(0, 3);
-      const cancionesMap = new Map(estado.canciones.map((s) => [s.id, s]));
-      const rep = calcularRepertorioAlumno(al, clasesAl, cancionesMap);
-
-      const marcasAlMap = new Map(estado.marcas.filter((m) => m.alumnoId === al.id).map((m) => [m.ref, m]));
-      const enProceso = listarEnProceso(marcasAlMap);
-
-      let itemCounter = 1;
-      const formatearClase = (cl) => {
-        const itemsTxt = (cl.items || []).map((it) => {
-          const sid = `i${itemCounter++}`;
-          tablasCortas.items[sid] = it.id;
-          const marcaNueva = it.nueva ? " [CANCIÓN NUEVA]" : it.nuevo ? " [NUEVO]" : "";
-          const notaTxt = it.nota ? ` (${it.nota})` : "";
-          return `  - ${sid} [${it.bloque}] ${it.texto}${marcaNueva}${notaTxt}`;
-        }).join("\n");
-        const prox = cl.proximaClase ? `\n  Próxima clase: ${cl.proximaClase}` : "";
-        return `Fecha ${cl.fecha}:\n${itemsTxt || "  (vacía)"}${prox}`;
-      };
-
-      const fichaTxt = JSON.stringify(al.ficha || {});
-      const repTxt = rep.length ? rep.map((r) => r.titulo).join(", ") : "(vacío)";
-      const procTxt = enProceso.length
-        ? enProceso.map((e) => `${e.etiqueta}${e.nota ? ` (${e.nota})` : ""}`).join("; ")
-        : "(ninguno)";
-
-      seccionAlumno = [
-        `ALUMNO ABIERTO: ${al.nombre} (día: ${nombreDiaPorId(al.dia)}, estado: ${al.estado})`,
-        `FICHA: ${fichaTxt}`,
-        `REPERTORIO QUE YA TOCA (${rep.length}): ${repTxt}`,
-        `EN PROCESO EN EL MÉTODO: ${procTxt}`,
-        `HOJA DE HOY (${fechaHoy}):\n${claseHoy ? formatearClase(claseHoy) : "  (vacía todavía)"}`,
-        recientes.length
-          ? `ÚLTIMAS CLASES ANTERIORES:\n${recientes.map(formatearClase).join("\n")}`
-          : "CLASES ANTERIORES: ninguna."
-      ].join("\n");
-    }
+  const lineas = [`HOY: ${hoyLocal()}`];
+  const abierto = estado.alumnos.find((a) => a.id === alumnoActivoId);
+  if (abierto) {
+    const codigo = Object.keys(tablas.alumnos).find((k) => tablas.alumnos[k] === abierto.id);
+    const repertorio = abierto.repertorio.map((c, i) => {
+      tablas.canciones[`c${i + 1}`] = c.id;
+      return `c${i + 1}: ${c.titulo}${c.nivel ? ` (${NIVELES[c.nivel].toLowerCase()})` : ""}`;
+    });
+    lineas.push(
+      `ALUMNO ABIERTO: ${codigo}, ${nombreDePila(abierto.nombre)}`,
+      `SU REPERTORIO, EN ORDEN: ${repertorio.join("; ") || "vacío"}`,
+      `CANCIONES QUE PIDIÓ: ${abierto.pedidos.map((p) => p.titulo).join("; ") || "ninguna"}`
+    );
+  } else {
+    lineas.push("ALUMNO ABIERTO: ninguno");
   }
-
-  const historialTxt = historialChat.length
-    ? "\nCONVERSACIÓN RECIENTE DEL PANEL:\n" + historialChat.slice(-4).map((m) => `${m.rol === "user" ? "Profesor" : "Asistente"}: ${m.texto}`).join("\n")
-    : "";
-
-  const textoContexto = [
-    `HOY ES: ${fechaHoy} (${new Date().toLocaleDateString("es-AR", { weekday: "long" })})`,
-    seccionAlumno,
-    `\nALUMNOS DEL ESTUDIO (${listaAlumnos.length}):\n${listaAlumnos.join("\n") || "(ninguno todavía)"}`,
-    `\nPEDIDOS A SACAR (${listaPedidos.length}):\n${listaPedidos.join("\n") || "(ninguno)"}`,
-    `\nCATÁLOGO DE CANCIONES (${listaCanciones.length}):\n${listaCanciones.join("\n")}`,
-    historialTxt
-  ].join("\n");
-
-  return { textoContexto, tablasCortas };
+  lineas.push(`ALUMNOS: ${lista.join("; ") || "ninguno todavía"}`);
+  return { texto: lineas.join("\n"), tablas };
 }
 
-async function fetchConTimeout(url, options, timeoutMs = TIMEOUT_MS) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+async function pedir(apiKey, cuerpo, limiteMs) {
+  const control = new AbortController();
+  const reloj = setTimeout(() => control.abort(), limiteMs);
   try {
-    return await fetch(url, { ...options, signal: controller.signal });
+    const resp = await fetch(`${GEMINI_API_BASE}/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey.trim())}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(cuerpo),
+      signal: control.signal
+    });
+    // El límite de tiempo también cubre la descarga de la respuesta
+    return { status: resp.status, ok: resp.ok, datos: await resp.json().catch(() => null) };
+  } catch (err) {
+    return { status: 0, ok: false, demoro: err?.name === "AbortError" };
   } finally {
-    clearTimeout(timer);
+    clearTimeout(reloj);
   }
 }
 
+const claveRechazada = ({ status, datos }) =>
+  status === 401 || status === 403 || (status === 400 && /api.?key/i.test(datos?.error?.message || ""));
+
+function explicarError(resp) {
+  const { status, demoro, datos } = resp;
+  if (demoro) return "Google tardó demasiado en contestar. Probá de nuevo.";
+  if (status === 0) return "No hay conexión a internet.";
+  if (status === 429) return "Se llegó al límite gratis de Google por ahora. Esperá un minuto; si sigue igual, vuelve mañana.";
+  if (status === 404) return `Google ya no tiene el modelo "${GEMINI_MODEL}". Avisale a Claude para cambiarlo.`;
+  if (claveRechazada(resp)) return "Google no aceptó la clave. Revisala en Ajustes.";
+  if (status === 400) return `Google no aceptó el pedido. Pasale este mensaje a Claude: ${datos?.error?.message || "error 400"}`;
+  return `Google está con problemas (error ${status}). Probá de nuevo en un rato.`;
+}
+
 /**
- * Envía el dictado a Gemini Flash-Lite y devuelve { ok, data: { acciones, respuesta, duda }, tablasCortas }
- * o { ok: false, codigo, mensajeUsuario }.
+ * charla: [{ profesor, ia }] con las idas y vueltas anteriores de este mismo dictado (dudas o correcciones).
+ * Devuelve { ok, acciones, duda, tablas, crudo } o { ok: false, error }.
  */
-export async function consultarGemini({ apiKey, textoUsuario, estado, alumnoActivoId, fechaHoy, historialChat }) {
-  if (typeof navigator !== "undefined" && navigator.onLine === false) {
-    return { ok: false, codigo: "OFFLINE", mensajeUsuario: "Sin conexión: quedó como nota pendiente" };
-  }
-  if (!apiKey || !apiKey.trim()) {
-    return {
-      ok: false,
-      codigo: "NO_KEY",
-      mensajeUsuario: "Falta cargar tu clave gratuita de Gemini en Ajustes: quedó como nota pendiente"
-    };
-  }
+export async function interpretar({ apiKey, texto, charla = [], estado, alumnoActivoId }) {
+  if (!apiKey?.trim()) return { ok: false, faltaClave: true, error: "Falta poner tu clave gratis de Google en Ajustes." };
 
-  const { textoContexto, tablasCortas } = construirContextoParaIA({
-    estado,
-    alumnoActivoId,
-    fechaHoy,
-    historialChat
-  });
-
-  const url = `${GEMINI_API_BASE}/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
-  const body = {
-    systemInstruction: {
-      parts: [{ text: obtenerSystemPrompt() }]
-    },
-    contents: [
-      {
-        role: "user",
-        parts: [
-          {
-            text: `${textoContexto}\n\nDICTADO / PEDIDO DEL PROFESOR:\n"""\n${textoUsuario}\n"""`
-          }
-        ]
-      }
-    ],
-    generationConfig: {
-      temperature: 0.1,
-      responseMimeType: "application/json",
-      responseSchema: GEMINI_RESPONSE_SCHEMA
-    }
+  const contexto = construirContexto({ estado, alumnoActivoId });
+  const turnos = [...charla, { profesor: texto }];
+  const contents = turnos.flatMap((t, i) => [
+    { role: "user", parts: [{ text: i === 0 ? `${contexto.texto}\n\nIMANOL DICE:\n${t.profesor}` : t.profesor }] },
+    ...(t.ia ? [{ role: "model", parts: [{ text: t.ia }] }] : [])
+  ]);
+  const cuerpo = {
+    systemInstruction: { parts: [{ text: obtenerInstrucciones() }] },
+    contents,
+    generationConfig: { responseMimeType: "application/json", responseSchema: GEMINI_RESPONSE_SCHEMA }
   };
 
-  let resp = null;
-  for (let intento = 0; intento < 2; intento++) {
-    try {
-      resp = await fetchConTimeout(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body)
-      });
-    } catch (err) {
-      if (err && err.name === "AbortError") {
-        return { ok: false, codigo: "TIMEOUT", mensajeUsuario: "Gemini no respondió en 30 s: quedó como nota pendiente" };
-      }
-      return { ok: false, codigo: "NETWORK", mensajeUsuario: "Sin conexión: quedó como nota pendiente" };
-    }
-
-    if ((resp.status === 500 || resp.status === 503) && intento === 0) {
-      await new Promise((r) => setTimeout(r, 2000));
-      continue;
-    }
-    break;
+  let resp = await pedir(apiKey, cuerpo, 30000);
+  if (resp.status === 500 || resp.status === 503) {
+    await new Promise((r) => setTimeout(r, 2000));
+    resp = await pedir(apiKey, cuerpo, 30000);
   }
-
-  if (!resp.ok) {
-    if (resp.status === 429) {
-      return { ok: false, codigo: "QUOTA", mensajeUsuario: "Se terminó la cuota gratis de hoy: quedó como nota pendiente" };
-    }
-    if (resp.status === 404) {
-      return { ok: false, codigo: "MODEL_404", mensajeUsuario: "El modelo configurado ya no existe (revisá data/reglas-ia.js): quedó como nota pendiente" };
-    }
-    if (resp.status === 400 || resp.status === 401 || resp.status === 403) {
-      return { ok: false, codigo: "AUTH", mensajeUsuario: "Clave de Gemini inválida o restringida: revisá Ajustes (quedó como nota pendiente)" };
-    }
-    return { ok: false, codigo: `HTTP_${resp.status}`, mensajeUsuario: `Error del servidor (${resp.status}): quedó como nota pendiente` };
+  if (resp.status === 400 && !claveRechazada(resp)) {
+    // Si Google rechaza el formato pedido, los ejemplos de las instrucciones alcanzan para que conteste bien
+    delete cuerpo.generationConfig.responseSchema;
+    resp = await pedir(apiKey, cuerpo, 30000);
   }
+  if (!resp.ok) return { ok: false, error: explicarError(resp) };
 
   try {
-    const raw = await resp.json();
-    const text = raw?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!text) {
-      return { ok: false, codigo: "EMPTY", mensajeUsuario: "No entendí: quedó como nota pendiente" };
-    }
-    const parsed = JSON.parse(text);
-    if (!parsed || !Array.isArray(parsed.acciones)) {
-      return { ok: false, codigo: "INVALID_JSON", mensajeUsuario: "No entendí: quedó como nota pendiente" };
-    }
-    return { ok: true, data: parsed, tablasCortas };
+    const crudo = resp.datos.candidates[0].content.parts.filter((p) => !p.thought).map((p) => p.text || "").join("");
+    const { acciones, duda } = JSON.parse(crudo);
+    if (!Array.isArray(acciones)) throw new Error("sin acciones");
+    return { ok: true, acciones, duda: duda || "", tablas: contexto.tablas, crudo };
   } catch {
-    return { ok: false, codigo: "PARSE", mensajeUsuario: "No entendí: quedó como nota pendiente" };
+    return { ok: false, error: "No pude entender eso. Probá decirlo de otra forma." };
   }
 }
 
-/**
- * Prueba rápida de 1 llamada para el botón "Probar conexión" en Ajustes.
- */
-export async function probarConexionGemini(apiKey) {
-  if (!apiKey || !apiKey.trim()) {
-    return { ok: false, mensaje: "Pegá primero tu API key gratuita de Google AI Studio." };
-  }
-  const url = `${GEMINI_API_BASE}/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
-  try {
-    const resp = await fetchConTimeout(
-      url,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: "Respondé únicamente: OK" }] }],
-          generationConfig: { maxOutputTokens: 10 }
-        })
-      },
-      15000
-    );
-    if (resp.ok) {
-      return { ok: true, mensaje: `Conexión exitosa con ${GEMINI_MODEL}.` };
-    }
-    const errBody = await resp.text().catch(() => "");
-    if (resp.status === 404) return { ok: false, mensaje: `Modelo "${GEMINI_MODEL}" no encontrado (404).` };
-    if (resp.status === 429) return { ok: false, mensaje: "La clave conecta bien, pero la cuota gratuita del día está agotada (429)." };
-    if (resp.status === 400 || resp.status === 401 || resp.status === 403) {
-      return { ok: false, mensaje: "Clave rechazada por Google AI Studio. Revisá que esté copiada completa." };
-    }
-    return { ok: false, mensaje: `Error HTTP ${resp.status}. ${errBody.slice(0, 120)}` };
-  } catch (err) {
-    if (err?.name === "AbortError") return { ok: false, mensaje: "Tiempo agotado al probar conexión." };
-    return { ok: false, mensaje: "No se pudo conectar con Google AI Studio (revisá internet)." };
-  }
+/** Una sola llamada mínima, para el botón "Probar" de Ajustes. */
+export async function probarConexion(apiKey) {
+  if (!apiKey?.trim()) return { ok: false, mensaje: "Pegá primero la clave." };
+  const resp = await pedir(apiKey, { contents: [{ role: "user", parts: [{ text: "Respondé: OK" }] }] }, 15000);
+  return resp.ok ? { ok: true, mensaje: "Funciona. Ya podés dictar." } : { ok: false, mensaje: explicarError(resp) };
 }
