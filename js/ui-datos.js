@@ -28,7 +28,7 @@ export function vistaDatos(app) {
   const campoDeTexto = (d) => {
     const { mostrar, guardar, duda } = especiales[d.id] || { mostrar: a.datos[d.id], guardar: (x, v) => (x.datos[d.id] = v.trim()) };
     return tarjeta(d.nombre, falta(d), el("input", {
-      type: "text", className: "dato__campo", "aria-label": d.nombre, "data-foco": d.id, placeholder: d.pregunta, value: mostrar, autocomplete: "off",
+      type: "text", className: `dato__campo ${mostrar.length > 16 ? "dato__campo--largo" : ""}`, "aria-label": d.nombre, "data-foco": d.id, placeholder: d.pregunta, value: mostrar, autocomplete: "off",
       onKeydown: irALaSiguiente,
       onChange: (ev) => {
         const problema = ev.target.value.trim() && duda?.(ev.target.value);

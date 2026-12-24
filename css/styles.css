@@ -406,6 +406,7 @@ h1 {
 .dato__campo { width: 100%; min-height: 2.6rem; padding: 0; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent; font-size: 1.5rem; font-weight: 900; text-overflow: ellipsis; outline: 0; }
 .dato__campo:hover, .dato__campo:focus { border-bottom-color: var(--tinta); }
 .dato__campo::placeholder { font-size: 1.25rem; font-weight: 700; color: #57522f; }
+.dato__campo--largo { font-size: 1.32rem; font-stretch: 80%; letter-spacing: -0.01em; }
 .dato__campo--chico { min-height: 1.9rem; font-size: 1.15rem; font-weight: 600; }
 .dato__campo--chico::placeholder { font-size: 1.1rem; font-weight: 500; }
 .dato__opciones { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
