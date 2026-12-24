@@ -1,6 +1,6 @@
 // Pantalla "Todos los alumnos" y los carteles de alumno nuevo, backup y ajustes.
 
-import { crearAlumno, marcasDeAlumno, sacarRetirados } from "./ficha.js";
+import { crearAlumno, cumpleDeLaSemana, marcasDeAlumno, sacarRetirados } from "./ficha.js";
 import { probarConexion } from "./ia.js";
 import { retiradosDelMetodo } from "./metodo-helper.js";
 import { descargarBackup, escribirLS, leerLS, LS_KEYS, restaurarBackup, validarBackup } from "./storage.js";
@@ -43,7 +43,7 @@ export function vistaAlumnos(app) {
 
   const ficha = (a) => el("div", { className: `alumno ${a.nombre.length > 11 ? "alumno--largo" : ""}`, dataset: { id: a.id }, onPointerdown: (ev) => empezarArrastre(app, a, ev) },
     enlace(a),
-    boton("alumno__mover", iconoMover(), () => dialogoMover(app, a), { "aria-label": `Cambiar de día a ${a.nombre}`, title: "Cambiar de día" }));
+    boton("alumno__mover", icono("icono-mover"), () => dialogoMover(app, a), { "aria-label": `Cambiar de día a ${a.nombre}`, title: "Cambiar de día" }));
 
   const zona = (dia, className, ...hijos) => el("section", { className, "aria-label": dia.nombre, dataset: { dia: dia.id } }, ...hijos);
 
@@ -66,7 +66,7 @@ export function vistaAlumnos(app) {
       boton("boton", ["Backup", faltaBackup && el("span", { className: "pastilla" }, "hacer uno")], () => dialogoBackup(app)),
       boton("boton", "Ajustes", () => abrirAjustes(app))),
     avisoRetirados(app, app.estado.alumnos.filter((a) => !a.archivado)),
-    el("div", { className: "semana", style: `--mas: ${Math.max(6, ...DIAS_SEMANA.map((d) => app.delDia(d.id).length))}` }, DIAS_SEMANA.map((dia) => {
+    el("div", { className: "semana", style: `--mas: ${Math.max(6, ...DIAS_SEMANA.map((d) => app.delDia(d.id).reduce((n, a) => n + (cumpleDeLaSemana(a.datos) ? 1.5 : 1), 0)))}` }, DIAS_SEMANA.map((dia) => {
       const fichas = lista(dia);
       return zona(dia, `dia ${dia.id === hoy ? "dia--hoy" : ""}`,
         el("h2", null, dia.nombre),
@@ -81,8 +81,13 @@ export function vistaAlumnos(app) {
       el("div", { className: "esporadicos__lista" }, archivados.map((a) => el("div", { className: "alumno" }, enlace(a))))));
 }
 
-const enlace = (a) => el("a", { href: `#/${a.id}`, draggable: "false" }, a.nombre);
-const iconoMover = () => document.getElementById("icono-mover").content.firstElementChild.cloneNode(true);
+/** El nombre y, si cumple esta semana, el aviso abajo. */
+function enlace(a) {
+  const cumple = !a.archivado && cumpleDeLaSemana(a.datos);
+  return el("a", { href: `#/${a.id}`, draggable: "false" }, a.nombre,
+    cumple && el("span", { className: `cumple ${cumple.hoy ? "cumple--hoy" : ""}` }, icono("icono-torta"), cumple.texto));
+}
+const icono = (id) => document.getElementById(id).content.firstElementChild.cloneNode(true);
 
 /**
  * Arrastre propio, solo con el mouse. No se usa el del navegador porque Edge puede tener activado

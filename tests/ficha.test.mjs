@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  cambiarDeDia, completarAlumno, completarDatos, crearMarca, datosQueFaltan, edadDe, identificarCancion, limpiarInstrumentos, marcarMetodo, marcasDeAlumno,
+  cambiarDeDia, completarAlumno, completarDatos, crearMarca, cumpleDeLaSemana, datosQueFaltan, edadDe, identificarCancion, limpiarInstrumentos, marcarMetodo, marcasDeAlumno,
   migrarDesdeV1, nombrarLoQueFalta, partirLista, ponerBateria, ponerCumpleanos, ponerEdad, prepararCambio, sacarRetirados, sugerirCanciones, sumarCancion, textoBateria
 } from "../js/ficha.js";
 import { bloqueDeModulo, itemsByRef, modulosById, retiradosDelMetodo, vistoDelModulo } from "../js/metodo-helper.js";
@@ -232,6 +232,26 @@ test("edad y cumpleaños se juntan, en cualquier orden, y la edad se actualiza s
   assert.deepEqual([tres.cumpleanos, edadDe(tres, hoy)], ["15 de marzo", null]);
   ponerCumpleanos(tres, "", hoy);
   assert.equal(tres.cumpleanos, "");
+});
+
+test("cumpleaños: avisa toda la semana, y dice qué día", () => {
+  // El 24 de diciembre de 2026 es jueves: la semana va del 21 al 27
+  const aviso = (cumpleanos, hoy = "2026-12-24") => cumpleDeLaSemana({ cumpleanos }, hoy)?.texto || "";
+  assert.equal(aviso("24 de diciembre de 2013"), "Hoy cumple 13");
+  assert.equal(aviso("24 de diciembre"), "Hoy cumple años");
+  assert.equal(aviso("22 de diciembre de 2013"), "Cumplió el martes");
+  assert.equal(aviso("23/12"), "Cumplió ayer");
+  assert.equal(aviso("25/12"), "Cumple mañana");
+  assert.equal(aviso("27 de diciembre"), "Cumple el domingo");
+  assert.equal(aviso("21 de diciembre", "2026-12-27"), "Cumplió el lunes");
+  assert.equal(aviso("20 de diciembre"), "");
+  assert.equal(aviso("28 de diciembre"), "");
+  assert.equal(aviso(""), "");
+  // Semana que cruza el año, y 29 de febrero en un año que no lo tiene
+  assert.equal(aviso("2 de enero de 2014", "2026-12-30"), "Cumple el sábado");
+  assert.equal(aviso("30 de diciembre", "2027-01-01"), "Cumplió el miércoles");
+  assert.equal(aviso("29 de febrero de 2012", "2027-03-01"), "Hoy cumple 15");
+  assert.equal(aviso("29 de febrero de 2012", "2028-02-29"), "Hoy cumple 16");
 });
 
 test("otros instrumentos: 'no' queda anotado como Ninguno", () => {

@@ -6,6 +6,7 @@ import {
   ahoraLocalISO,
   anioDeNacimiento,
   clonar,
+  DIAS_SEMANA,
   enumerar,
   escribirCumpleanos,
   ESPORADICO,
@@ -141,6 +142,26 @@ export function edadDe(datos, hoy = hoyLocal()) {
   if (!datos.edad) return null;
   const [anioAl, mesAl, diaAl] = (datos.edadAl || hoy).split("-").map(Number);
   return Number(datos.edad) + anio - anioAl - (mes * 100 + dia < mesAl * 100 + diaAl ? 1 : 0);
+}
+
+/**
+ * El cumpleaños, si cae en la semana de hoy (de lunes a domingo): { texto, hoy }. Si no, null.
+ * Se avisa toda la semana porque cada alumno viene un solo día, y casi nunca es justo el de su cumpleaños.
+ */
+export function cumpleDeLaSemana(datos, hoy = hoyLocal()) {
+  const cumple = leerCumpleanos(datos.cumpleanos);
+  if (!cumple) return null;
+  const [anio, mes, dia] = hoy.split("-").map(Number);
+  const lugar = (new Date(anio, mes - 1, dia).getDay() + 6) % 7; // 0 = lunes
+  for (let i = 0; i < 7; i++) {
+    const fecha = new Date(anio, mes - 1, dia + i - lugar);
+    // Armarla con el año de esa semana acomoda solo el 29 de febrero
+    if (new Date(fecha.getFullYear(), cumple.mes - 1, cumple.dia).getTime() !== fecha.getTime()) continue;
+    if (i === lugar) return { hoy: true, texto: `Hoy cumple ${edadDe(datos, hoy) || "años"}` };
+    const cuando = i === lugar - 1 ? "ayer" : i === lugar + 1 ? "mañana" : `el ${DIAS_SEMANA[i].nombre.toLowerCase()}`;
+    return { hoy: false, texto: `${i < lugar ? "Cumplió" : "Cumple"} ${cuando}` };
+  }
+  return null;
 }
 
 export function textoEdad(datos) {

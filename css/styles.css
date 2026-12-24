@@ -222,7 +222,14 @@ h1 {
 }
 .dia .alumno { font-size: min(clamp(1.25rem, var(--fila, 3.1rem) * 0.44, 1.8rem), 13cqi); }
 .dia .alumno--largo { font-size: min(clamp(1rem, var(--fila, 3.1rem) * 0.32, 1.3rem), 9.5cqi); }
-.alumno a { flex: 1; min-width: 0; display: flex; align-items: center; padding: 0.1rem 1.05rem; border-radius: 1.4rem; overflow-wrap: anywhere; text-decoration: none; }
+.alumno a { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.12rem; padding: 0.1rem 1.05rem; border-radius: 1.4rem; overflow-wrap: anywhere; text-decoration: none; }
+.alumno:has(.cumple) { min-height: calc(var(--fila, 3.1rem) + 1.2rem); }
+.cumple { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--gris); font-size: 1.02rem; font-weight: 700; font-stretch: 94%; white-space: nowrap; }
+.dia .cumple { font-size: min(1.05rem, 8.2cqi); font-stretch: 82%; }
+.dia .alumno a:has(.cumple) { padding-right: 0.5rem; }
+@container (max-width: 11rem) { .cumple svg { display: none; } }
+.cumple svg { flex: none; width: 1.15rem; }
+.cumple--hoy { margin-left: -0.25rem; padding: 0.12rem 0.7rem 0.16rem 0.55rem; border-radius: 0.7rem; background: var(--tinta); color: #fff; }
 .alumno__mover { flex: none; display: grid; place-items: center; width: 2.6rem; padding: 0; border: 0; border-radius: 1.2rem; corner-shape: squircle; background: none; color: var(--gris); }
 .alumno__mover svg { width: 1.3rem; }
 .alumno__mover:hover { background: var(--tinta); color: #fff; }

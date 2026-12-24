@@ -15,6 +15,7 @@ Está publicada en <https://imanol-dev-create.github.io/cuaderno-bateria/>. No c
 - **Ver en grande:** tocar el título de una columna.
 - **Los números** abren ese ejercicio en el Método. Con borde punteado: todavía no sale.
 - **Cambiar a alguien de día**, o pasarlo a esporádico: en *Todos los alumnos*, arrastrarlo o tocar las flechitas.
+- **Cumpleaños:** si un alumno cumple esa semana, lo dice abajo de su nombre en *Todos los alumnos*.
 - **Backup:** las fichas viven solo en ese navegador. El backup es un archivo con todo; acepta también los de la versión anterior.
 
 La clave se consigue en [Google AI Studio](https://aistudio.google.com/apikey) (sin tarjeta) y se pega en *Ajustes*.
