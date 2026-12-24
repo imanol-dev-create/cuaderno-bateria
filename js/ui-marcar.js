@@ -12,6 +12,7 @@ const NOMBRE_ESTADO = { nada: "sin marcar", bien: "lo sabe", proceso: "todavía 
 const DEL_METODO = BLOQUES.filter((b) => b.id !== "repertorio");
 
 let conAclaraciones = null; // El módulo que tiene abiertas las aclaraciones
+let dibujado = { id: null, estados: new Map() }; // Cómo estaba cada número la última vez, para que se note el que cambió
 
 export function vistaMarcar(app) {
   const a = app.alumno();
@@ -24,7 +25,7 @@ export function vistaMarcar(app) {
     .map((c) => ({ nombre: c.nombre, modulos: c.modulos.map((id) => modulosById.get(id)).filter((m) => bloqueDeModulo(m) === bloque.id && ejerciciosDe(m).length > 0) }))
     .filter((c) => c.modulos.length > 0);
 
-  return el("div", { className: "grande" },
+  const vista = el("div", { className: "grande" },
     cabezaGrande(app, a, "Marcar lo que sabe", pestanas),
     el("p", { className: "leyenda tablero" },
       el("span", { className: "pad pad--bien" }, "1"), "Un clic: lo sabe",
@@ -34,6 +35,20 @@ export function vistaMarcar(app) {
       categorias.length > 1 && el("h2", null, c.nombre),
       el("div", { className: "tablero" }, c.modulos.map((m) => tarjeta(app, a, m, marcas))))),
     fueraDelMetodo(app, a, bloque.id, marcas));
+  golpear(vista, a.id);
+  return vista;
+}
+
+/** Los números que cambiaron saltan como un pad al que le pegaron; si son muchos, uno detrás del otro. */
+function golpear(vista, id) {
+  const pads = [...vista.querySelectorAll("[data-estado]")];
+  const previos = dibujado.id === id ? dibujado.estados : new Map();
+  const cambiados = pads.filter((p) => previos.has(p.dataset.foco) && previos.get(p.dataset.foco) !== p.dataset.estado);
+  cambiados.forEach((p, i) => {
+    p.classList.add("pad--golpe");
+    p.style.setProperty("--demora", `${Math.round(i * Math.min(22, 500 / cambiados.length))}ms`);
+  });
+  dibujado = { id, estados: new Map(pads.map((p) => [p.dataset.foco, p.dataset.estado])) };
 }
 
 const ejerciciosDe = (mod) => activos(mod.items || mod.grupos.flatMap((g) => g.items));
@@ -48,7 +63,7 @@ function tarjeta(app, a, mod, marcas) {
     const nombre = [item.nombre?.replace(`${titulo} · `, ""), item.detalle].filter(Boolean).join(" · "); // Sin repetir el título de arriba
     return boton(`pad pad--${estado} ${nombre ? "pad--nombre" : ""}`, [el("b", null, item.n), nombre && el("span", null, nombre)],
       () => marcar({ alcance: "ritmos", grupo, numeros: [item.n], estado: SIGUIENTE[estado], nota: heredado ? "" : nota }),
-      { "data-foco": item.ref, title: NOMBRE_ESTADO[estado], "aria-label": `${item.n}${item.nombre ? ` ${item.nombre}` : ""}, ${NOMBRE_ESTADO[estado]}` });
+      { "data-foco": item.ref, "data-estado": estado, title: NOMBRE_ESTADO[estado], "aria-label": `${item.n}${item.nombre ? ` ${item.nombre}` : ""}, ${NOMBRE_ESTADO[estado]}` });
   };
 
   /** Una frase o un bloque de adentro, con su propio "Todo". */
