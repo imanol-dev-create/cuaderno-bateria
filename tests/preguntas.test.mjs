@@ -32,7 +32,7 @@ test("los totales van contados y sin archivados", () => {
     "Tienen batería: 1 (Juana Pérez (jueves))", "Falta anotar si tienen batería: 1 (Lucas Gómez (esporádico))",
     "Clase de media hora (30 minutos): 1 (Juana Pérez (jueves))", "Falta anotar la duración de la clase: 1 (Lucas Gómez (esporádico))",
     "Etapa 13 · Shuffle: 1 (Juana Pérez (jueves))",
-    "Con datos sin anotar: 2 (Juana Pérez (jueves) falta edad, otros instrumentos y nivel con que llegó, Lucas Gómez (esporádico) falta primera clase, duración, edad, cumpleaños, batería, otros instrumentos y nivel con que llegó)", "Archivados: 1 (Ana Ruiz (lunes))",
+    "Con datos sin anotar: 2 (Juana Pérez (jueves) falta edad, nivel con que llegó y otros instrumentos, Lucas Gómez (esporádico) falta primera clase, cumpleaños, edad, duración, batería, nivel con que llegó y otros instrumentos)", "Archivados: 1 (Ana Ruiz (lunes))",
     "Flaca: 2 (Juana Pérez (jueves), Lucas Gómez (esporádico))", "ALUMNO ABIERTO: Juana Pérez (jueves)"
   ]) assert.ok(texto.split("\n").includes(linea), linea);
 });

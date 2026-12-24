@@ -1,69 +1,88 @@
 // Pantalla "Datos" de un alumno: lo que falta está en amarillo, con la pregunta para hacerle.
-// Se escribe encima y se guarda solo. Con Enter pasa a la siguiente pregunta que falta.
+// Donde hay pocas respuestas posibles van botones, y en las fechas solo entran números. Se guarda solo; con Enter pasa a lo próximo que falta.
 
 import { microfonoPara } from "./dictado.js";
 import {
-  cambiarDeDia, completarDatos, DATOS, datosQueFaltan, identificarCancion, limpiarInstrumentos, ponerBateria, ponerCumpleanos, ponerEdad, textoEdad
+  cambiarDeDia, completarDatos, DATOS, datosQueFaltan, edadDe, identificarCancion, limpiarInstrumentos, OPCIONES, ponerBateria, ponerCumpleanos, ponerEdad
 } from "./ficha.js";
 import { leerDatos } from "./ia.js";
 import { leerLS, LS_KEYS } from "./storage.js";
 import { selectorDeDia } from "./ui-alumnos.js";
+import { campoDeFecha } from "./ui-fecha.js";
 import { cabezaGrande } from "./ui-ficha.js";
-import { boton, clonar, el, enumerar, formatearFecha, generarId, leerCumpleanos, normalizarFecha, normalizarTexto } from "./utils.js";
+import { boton, clonar, el, enumerar, escribirCumpleanos, escribirFecha, generarId, hoyLocal, leerCumpleanos, normalizarTexto, partirFecha } from "./utils.js";
 
 export function vistaDatos(app) {
   const a = app.alumno();
   const faltan = datosQueFaltan(a);
   const falta = (d) => faltan.includes(d);
 
+  const guardar = (cambio) => app.editarAlumno(a.id, (x) => cambio(x.datos), "Guardado");
+  const avisar = (texto) => app.avisar(texto);
+
   const tarjeta = (nombre, enAmarillo, ...control) => el("section", { className: `dato ${enAmarillo ? "dato--falta" : ""}` }, el("h2", null, nombre), ...control);
-
-  // Cómo se muestra y cómo se guarda cada uno; el resto es texto tal cual. `duda` dice qué contestar si no se entiende: nunca se guarda algo que después no sirve
-  const especiales = {
-    primeraClase: { mostrar: formatearFecha(a.datos.primeraClase, true), guardar: (x, v) => (x.datos.primeraClase = normalizarFecha(v)) },
-    edad: { mostrar: textoEdad(a.datos), duda: (v) => !/\d/.test(v) && "Escribí la edad con números, por ejemplo: 13", guardar: (x, v) => ponerEdad(x.datos, v) },
-    cumpleanos: { mostrar: a.datos.cumpleanos, duda: (v) => !leerCumpleanos(v) && "No entendí esa fecha. Escribila así: 24/12/2011", guardar: (x, v) => ponerCumpleanos(x.datos, v) },
-    otrosInstrumentos: { mostrar: a.datos.otrosInstrumentos, guardar: (x, v) => (x.datos.otrosInstrumentos = limpiarInstrumentos(v)) }
-  };
-  const campoDeTexto = (d) => {
-    const { mostrar, guardar, duda } = especiales[d.id] || { mostrar: a.datos[d.id], guardar: (x, v) => (x.datos[d.id] = v.trim()) };
-    return tarjeta(d.nombre, falta(d), el("input", {
-      type: "text", className: `dato__campo ${mostrar.length > 16 ? "dato__campo--largo" : ""}`, "aria-label": d.nombre, "data-foco": d.id, placeholder: d.pregunta, value: mostrar, autocomplete: "off",
-      onKeydown: irALaSiguiente,
-      onChange: (ev) => {
-        const problema = ev.target.value.trim() && duda?.(ev.target.value);
-        if (problema) {
-          app.avisar(problema);
-          setTimeout(() => ev.target.focus()); // Vuelve al casillero, con lo escrito, para corregirlo
-          return;
-        }
-        app.editarAlumno(a.id, (x) => guardar(x, ev.target.value), "Guardado");
-      }
-    }));
-  };
-
-  const campoBateria = (d) => {
-    const { bateria, bateriaTipo, bateriaDetalle } = a.datos;
-    const alternarTipo = (tipo) => app.editarAlumno(a.id, ({ datos }) => {
-      const tipos = ["acústica", "electrónica"].filter((t) => datos.bateriaTipo.includes(t) !== (t === tipo));
-      datos.bateria = tipos.length > 0 ? "si" : "";
-      datos.bateriaTipo = tipos.join(" y ");
-    }, "Guardado");
-    const opcion = (texto, activa, alTocar) => boton("opcion", texto, alTocar, { "aria-pressed": String(activa) });
-    const pregunta = () => el("span", { className: "dato__pregunta" }, bateria === "si" ? "Tiene. ¿De qué tipo?" : d.pregunta);
-    const detalle = () => el("input", {
-      type: "text", className: "dato__campo dato__campo--chico", "aria-label": "Detalle de la batería", "data-foco": "bateriaDetalle",
-      placeholder: "Marca o detalle", value: bateriaDetalle, autocomplete: "off", onKeydown: irALaSiguiente,
-      onChange: (ev) => app.editarAlumno(a.id, (x) => (x.datos.bateriaDetalle = ev.target.value.trim()), "Guardado")
-    });
-    const ficha = tarjeta(d.nombre, falta(d), el("div", { className: "dato__opciones" },
-      opcion("No", bateria === "no", () => app.editarAlumno(a.id, (x) => ponerBateria(x.datos, bateria === "no" ? "" : "no"), "Guardado")),
-      opcion("Acústica", bateriaTipo.includes("acústica"), () => alternarTipo("acústica")),
-      opcion("Electrónica", bateriaTipo.includes("electrónica"), () => alternarTipo("electrónica")),
-      falta(d) ? pregunta() : detalle()));
+  /** La de los datos que no son texto: si falta, la pregunta va al lado del nombre. */
+  const pregunta = (d, texto = d.pregunta) => falta(d) && el("span", { className: "dato__pregunta" }, texto);
+  const doble = (ficha) => {
     ficha.classList.add("dato--doble");
     return ficha;
   };
+
+  const casilleros = {
+    primeraClase: (d) => tarjeta([d.nombre, pregunta(d)], falta(d), campoDeFecha({
+      nombre: d.nombre, foco: d.id, valor: partirFecha(a.datos.primeraClase), hacenFalta: ["anio"], alError: avisar, alSeguir: irALaSiguiente,
+      alCambiar: (v) => guardar((datos) => (datos.primeraClase = v ? escribirFecha(v) : ""))
+    })),
+    cumpleanos: (d) => tarjeta([d.nombre, pregunta(d)], falta(d), campoDeFecha({
+      nombre: d.nombre, foco: d.id, valor: leerCumpleanos(a.datos.cumpleanos), hacenFalta: ["dia", "mes"], alError: avisar, alSeguir: irALaSiguiente,
+      revisar: (v) => (v.anio && escribirFecha(v) > hoyLocal() ? "Ese cumpleaños todavía no llegó. Revisá el año." : ""),
+      alCambiar: (v) => guardar((datos) => ponerCumpleanos(datos, v ? escribirCumpleanos(v) : ""))
+    })),
+    edad: (d) => tarjeta([d.nombre, pregunta(d)], falta(d), el("div", { className: "fecha" },
+      el("input", {
+        type: "text", inputmode: "numeric", className: "fecha__parte", "aria-label": d.nombre, "data-foco": d.id, value: edadDe(a.datos) ?? "", autocomplete: "off",
+        onFocus: (ev) => ev.target.select(),
+        onInput: (ev) => (ev.target.value = ev.target.value.replace(/\D/g, "").slice(0, 2)),
+        onKeydown: (ev) => ev.key === "Enter" && irALaSiguiente(ev),
+        onChange: (ev) => guardar((datos) => ponerEdad(datos, ev.target.value))
+      }), "años")),
+    duracion: (d) => tarjeta([d.nombre, pregunta(d)], falta(d), botones(d)),
+    nivelInicial: (d) => doble(tarjeta([d.nombre, pregunta(d)], falta(d), botones(d))),
+    bateria: (d) => doble(tarjeta([d.nombre, pregunta(d, a.datos.bateria === "si" ? "Tiene. ¿De qué tipo?" : d.pregunta)], falta(d), bateria(d))),
+    otrosInstrumentos: (d) => doble(tarjeta(d.nombre, falta(d), el("input", {
+      type: "text", className: "dato__campo", "aria-label": d.nombre, "data-foco": d.id, placeholder: d.pregunta, value: a.datos.otrosInstrumentos, autocomplete: "off",
+      onKeydown: (ev) => ev.key === "Enter" && irALaSiguiente(ev),
+      onChange: (ev) => guardar((datos) => (datos.otrosInstrumentos = limpiarInstrumentos(ev.target.value)))
+    })))
+  };
+
+  const opcion = (id, texto, activa, alTocar) => boton("opcion", texto, alTocar, { "aria-pressed": String(activa), "data-foco": `${id}-${texto}` });
+
+  /** Una sola opción. Tocar la elegida la saca. */
+  function botones({ id }) {
+    return el("div", { className: "dato__opciones" }, OPCIONES[id].map((texto) => {
+      const activa = a.datos[id] === texto;
+      return opcion(id, texto, activa, () => guardar((datos) => (datos[id] = activa ? "" : texto)));
+    }));
+  }
+
+  function bateria(d) {
+    const { bateria: tiene, bateriaTipo, bateriaDetalle } = a.datos;
+    const alternarTipo = (tipo) => guardar((datos) => {
+      const tipos = ["acústica", "electrónica"].filter((t) => datos.bateriaTipo.includes(t) !== (t === tipo));
+      datos.bateria = tipos.length > 0 ? "si" : "";
+      datos.bateriaTipo = tipos.join(" y ");
+    });
+    return el("div", { className: "dato__opciones" },
+      opcion(d.id, "No", tiene === "no", () => guardar((datos) => ponerBateria(datos, tiene === "no" ? "" : "no"))),
+      opcion(d.id, "Acústica", bateriaTipo.includes("acústica"), () => alternarTipo("acústica")),
+      opcion(d.id, "Electrónica", bateriaTipo.includes("electrónica"), () => alternarTipo("electrónica")),
+      tiene === "si" && !falta(d) && el("input", {
+        type: "text", className: "dato__campo dato__campo--chico", "aria-label": "Detalle de la batería", "data-foco": "bateriaDetalle",
+        placeholder: "Marca o detalle", value: bateriaDetalle, autocomplete: "off", onKeydown: (ev) => ev.key === "Enter" && irALaSiguiente(ev),
+        onChange: (ev) => guardar((datos) => (datos.bateriaDetalle = ev.target.value.trim()))
+      }));
+  }
 
   const nombre = tarjeta("Nombre", false, el("input", {
     type: "text", className: "dato__campo", "aria-label": "Nombre", "data-foco": "nombre", value: a.nombre,
@@ -88,7 +107,7 @@ export function vistaDatos(app) {
     cabezaGrande(app, a, "Datos"),
     faltan.length > 0 && todoJunto(app, a),
     el("div", { className: "datos" },
-      nombre, dia, DATOS.map((d) => (d.id === "bateria" ? campoBateria(d) : campoDeTexto(d)))),
+      nombre, dia, DATOS.map((d) => casilleros[d.id](d))),
     el("div", { className: "datos-listas" },
       lista({
         app, a, campo: "pedidos", clave: "titulo", titulo: "Canciones que pidió", className: "bloque bloque--repertorio datos-lista", ejemplo: "Sumar una canción",
@@ -140,13 +159,12 @@ function todoJunto(app, a) {
   }, campo, micro.boton, enviar);
 }
 
+/** Con Enter pasa al próximo casillero amarillo, sea para escribir o para elegir. Al salir del campo se guarda solo. */
 function irALaSiguiente(ev) {
-  if (ev.key !== "Enter") return;
   ev.preventDefault();
-  const preguntas = [...document.querySelectorAll(".datos .dato--falta input")].filter((n) => n !== ev.target);
-  const siguiente = preguntas.find((n) => ev.target.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING);
-  // Al salir del campo se guarda solo
-  if (siguiente) siguiente.focus();
+  const actual = ev.target.closest(".dato");
+  const siguiente = [...document.querySelectorAll(".datos .dato--falta")].find((n) => n !== actual && actual.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING);
+  if (siguiente) siguiente.querySelector("input, button").focus();
   else ev.target.blur();
 }
 

@@ -14,8 +14,10 @@ import {
   generarId,
   hoyLocal,
   leerCumpleanos,
+  minutosDe,
   normalizarFecha,
   normalizarTexto,
+  partirFecha,
   TODOS_LOS_DIAS
 } from "./utils.js";
 
@@ -33,13 +35,27 @@ export const NIVELES = ["", "Recién empieza", "Hay que reforzar", "Sale bien", 
 // Lo que hay que saber de cada alumno. Mientras falta, aparece en amarillo con la pregunta para hacerle.
 export const DATOS = [
   { id: "primeraClase", nombre: "Primera clase", pregunta: "¿Cuándo arrancó?" },
-  { id: "duracion", nombre: "Duración", pregunta: "¿Media hora, una hora?" },
-  { id: "edad", nombre: "Edad", pregunta: "¿Cuántos años tenés?" },
   { id: "cumpleanos", nombre: "Cumpleaños", pregunta: "¿Cuándo cumplís?" },
+  { id: "edad", nombre: "Edad", pregunta: "¿Cuántos años tenés?" },
+  { id: "duracion", nombre: "Duración", pregunta: "¿Cuánto dura?" },
   { id: "bateria", nombre: "Batería en casa", corto: "batería", pregunta: "¿Tenés batería?" },
-  { id: "otrosInstrumentos", nombre: "Otros instrumentos", pregunta: "¿Tocás algún otro?" },
-  { id: "nivelInicial", nombre: "Con qué nivel llegó", corto: "nivel con que llegó", pregunta: "¿Ya tocabas antes?" }
+  { id: "nivelInicial", nombre: "Con qué nivel llegó", corto: "nivel con que llegó", pregunta: "¿Ya tocabas antes?" },
+  { id: "otrosInstrumentos", nombre: "Otros instrumentos", pregunta: "¿Tocás algún otro?" }
 ];
+
+// Los datos que se eligen con botones
+export const OPCIONES = {
+  duracion: ["Media hora", "1 hora"],
+  nivelInicial: ["De cero", "Principiante", "Intermedio", "Avanzado"]
+};
+
+/** Pasa un texto ("30 min", "desde cero") a una de las opciones. Vacío si no es ninguna. */
+export function elegirOpcion(id, texto) {
+  const t = normalizarTexto(texto || "");
+  if (id === "duracion") return { 30: "Media hora", 60: "1 hora" }[minutosDe(texto)] || "";
+  const pistas = [/\bcero\b|\bnunca\b|\bnada\b/, /princip|basic/, /intermedi/, /avanzad/];
+  return OPCIONES.nivelInicial[pistas.findIndex((pista) => pista.test(t))] || "";
+}
 
 // ---------- Datos de un alumno ----------
 
@@ -57,7 +73,10 @@ export function completarAlumno(a) {
       bateriaDetalle: "",
       edadAl: "", // Qué día se anotó la edad, para que siga creciendo aunque no se sepa el cumpleaños
       ...a.datos,
-      ...(cumple && { cumpleanos: escribirCumpleanos(cumple) })
+      ...(cumple && { cumpleanos: escribirCumpleanos(cumple) }),
+      primeraClase: normalizarFecha(a.datos?.primeraClase, true),
+      // Si lo que había escrito no es ninguna opción se conserva, y se vuelve a preguntar
+      ...Object.fromEntries(Object.keys(OPCIONES).map((id) => [id, elegirOpcion(id, a.datos?.[id]) || a.datos?.[id] || ""]))
     },
     repertorio: (a.repertorio || []).map((c) => ({ artista: "", fecha: "", nivel: 0, nota: "", ...c })),
     pedidos: (a.pedidos || []).map((p) => ({ artista: "", ...p })),
@@ -78,6 +97,10 @@ export function crearAlumno(nombre, dia, alumnos) {
 export function datosQueFaltan(alumno) {
   const { datos } = alumno;
   const falta = {
+    primeraClase: () => !partirFecha(datos.primeraClase),
+    cumpleanos: () => !leerCumpleanos(datos.cumpleanos),
+    duracion: () => !OPCIONES.duracion.includes(datos.duracion),
+    nivelInicial: () => !OPCIONES.nivelInicial.includes(datos.nivelInicial),
     edad: () => edadDe(datos) === null,
     bateria: () => !datos.bateria || faltaTipoDeBateria(datos)
   };
@@ -207,18 +230,24 @@ export function cambiarDeDia(alumno, dia, alumnos) {
 export function completarDatos(alumno, dicho, alumnos) {
   const { datos } = alumno;
   const poner = {
-    primeraClase: (v) => (datos.primeraClase = normalizarFecha(v)),
-    duracion: (v) => (datos.duracion = v),
+    primeraClase: (v) => (datos.primeraClase = normalizarFecha(v, true)),
+    duracion: (v) => (datos.duracion = elegirOpcion("duracion", v)),
     edad: (v) => ponerEdad(datos, v),
     cumpleanos: (v) => ponerCumpleanos(datos, v),
     bateria: (v) => ponerBateria(datos, v, dicho.bateriaDetalle || ""),
     otrosInstrumentos: (v) => (datos.otrosInstrumentos = limpiarInstrumentos(v)),
-    nivelInicial: (v) => (datos.nivelInicial = v)
+    nivelInicial: (v) => (datos.nivelInicial = elegirOpcion("nivelInicial", v))
   };
   const listo = [];
   for (const d of DATOS) {
     const valor = String(dicho[d.id] ?? "").trim();
-    if (!valor || (d.id === "cumpleanos" && !leerCumpleanos(valor))) continue;
+    const sirve = {
+      primeraClase: () => partirFecha(normalizarFecha(valor, true)),
+      cumpleanos: () => leerCumpleanos(valor),
+      duracion: () => elegirOpcion(d.id, valor),
+      nivelInicial: () => elegirOpcion(d.id, valor)
+    }[d.id];
+    if (!valor || (sirve && !sirve())) continue;
     poner[d.id](valor);
     listo.push(d.corto || d.nombre.toLowerCase());
   }

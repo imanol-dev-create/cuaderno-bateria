@@ -36,7 +36,7 @@
       "css/styles.css",
       "data/catalogo-canciones.js", "data/metodo-etapas.js", "data/reglas-ia.js",
       "js/app.js", "js/dictado.js", "js/ficha.js", "js/ia.js", "js/metodo-helper.js", "js/storage.js",
-      "js/ui-alumnos.js", "js/ui-canciones.js", "js/ui-datos.js", "js/ui-ficha.js", "js/ui-marcar.js", "js/ui-preguntas.js", "js/utils.js"
+      "js/ui-alumnos.js", "js/ui-canciones.js", "js/ui-datos.js", "js/ui-fecha.js", "js/ui-ficha.js", "js/ui-marcar.js", "js/ui-preguntas.js", "js/utils.js"
     ];
     Promise.allSettled(ARCHIVOS.map((archivo) => fetch(archivo, { cache: "no-cache" }))).then(() => {
       const estilos = document.createElement("link");

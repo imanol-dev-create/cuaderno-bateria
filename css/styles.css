@@ -399,21 +399,30 @@ h1 {
 .editor { display: grid; gap: 0.8rem; }
 .editor label { display: grid; gap: 0.25rem; font-weight: 700; }
 .editor__botones { display: flex; flex-wrap: wrap; gap: 0.6rem; padding-top: 0.3rem; }
-.datos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: 1.3rem 1.2rem; }
+.datos { display: grid; grid-template-columns: repeat(var(--columnas, 1), minmax(0, 1fr)); gap: 1.3rem 1.2rem; }
+@media (min-width: 640px) { .datos { --columnas: 2; } }
+@media (min-width: 1000px) { .datos { --columnas: 4; } }
+@media (min-width: 1650px) { .datos { --columnas: 6; } }
 .dato { display: flex; flex-direction: column; gap: 0.35rem; min-height: 6.6rem; padding: 0.95rem 1.2rem 1rem; border-radius: 2.2rem; }
 .dato--falta { border-style: dashed; background: var(--amarillo); box-shadow: none; }
-.dato h2 { font-size: 1.1rem; font-weight: 700; font-stretch: 100%; letter-spacing: 0; color: var(--gris); }
+.dato h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; font-size: 1.1rem; font-weight: 700; font-stretch: 100%; letter-spacing: 0; color: var(--gris); }
 .dato__campo { width: 100%; min-height: 2.6rem; padding: 0; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent; font-size: 1.5rem; font-weight: 900; text-overflow: ellipsis; outline: 0; }
 .dato__campo:hover, .dato__campo:focus { border-bottom-color: var(--tinta); }
 .dato__campo::placeholder { font-size: 1.25rem; font-weight: 700; color: #57522f; }
 .dato__campo--largo { font-size: 1.32rem; font-stretch: 80%; letter-spacing: -0.01em; }
 .dato__campo--chico { min-height: 1.9rem; font-size: 1.15rem; font-weight: 600; }
 .dato__campo--chico::placeholder { font-size: 1.1rem; font-weight: 500; }
-.dato__opciones { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.dato__opciones { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.42rem; }
 .dato__opciones .dato__campo { flex: 1 1 9rem; width: auto; min-width: 0; margin-left: 0.4rem; }
-.dato__opciones .dato__pregunta { margin-left: 0.4rem; }
-.dato__pregunta { font-size: 1.15rem; font-weight: 700; color: #57522f; }
-.opcion { min-height: 2.4rem; padding: 0 0.85rem; border-radius: 1.05rem; font-size: 1.15rem; font-weight: 800; }
+.dato__pregunta { font-size: 1rem; font-stretch: 88%; font-weight: 700; color: #57522f; }
+.dato:not(.dato--doble) .dato__pregunta { flex-basis: 100%; }
+.fecha { display: flex; align-items: center; gap: 0.3rem; min-height: 2.6rem; font-size: 1.35rem; font-weight: 800; }
+.fecha__parte { width: 3rem; height: 2.5rem; padding: 0.1rem 0 0; border: 2px solid var(--tinta); border-radius: 0.95rem; corner-shape: squircle; background: #fff; text-align: center; font-size: 1.35rem; font-weight: 900; font-stretch: 92%; box-shadow: inset 0 0.18rem 0 #e2dfec; }
+.fecha__parte--anio { width: 4.6rem; }
+.fecha__parte::placeholder { font-size: 1.1rem; font-weight: 600; }
+.fecha__parte:focus { outline: 0.18rem solid var(--tinta); outline-offset: 0.1rem; }
+.editor__fecha { display: grid; gap: 0.25rem; font-weight: 700; }
+.opcion { min-height: 2.4rem; padding: 0 0.7rem; border-radius: 1.05rem; font-size: 1.12rem; font-weight: 800; font-stretch: 92%; }
 .opcion[aria-pressed="true"], .boton-todo[aria-pressed="true"] { --cara: var(--tinta); --luz: linear-gradient(transparent, transparent); color: #fff; }
 
 .datos-listas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: 1.3rem 1.2rem; align-items: start; }

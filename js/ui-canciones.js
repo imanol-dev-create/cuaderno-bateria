@@ -4,7 +4,8 @@ import { microfonoPara } from "./dictado.js";
 import { identificarCancion, NIVELES, partirLista, sugerirCanciones, sumarCancion } from "./ficha.js";
 import { separarCanciones } from "./ia.js";
 import { leerLS, LS_KEYS } from "./storage.js";
-import { boton, el, formatearFecha, hoyLocal, normalizarFecha } from "./utils.js";
+import { campoDeFecha } from "./ui-fecha.js";
+import { boton, el, escribirFecha, formatearFecha, hoyLocal, partirFecha } from "./utils.js";
 
 let editando = null; // La canción que se está corrigiendo
 let revision = null; // Lista para revisar antes de sumar: { alumnoId, canciones: [{ titulo, artista }] }
@@ -156,7 +157,10 @@ function editarCancion(app, a, c, i) {
   return el("article", { className: "tarjeta-grande editor" },
     campo("titulo", "Canción", c.titulo, (v) => (v ? guardar("titulo", v) : app.avisar("La canción necesita un nombre."))),
     campo("artista", "Artista", c.artista, (v) => guardar("artista", v)),
-    campo("fecha", "Cuándo la vieron", formatearFecha(c.fecha, true), (v) => guardar("fecha", normalizarFecha(v)), "marzo 2024"),
+    el("div", { className: "editor__fecha" }, "Cuándo la vieron", campoDeFecha({
+      nombre: "Cuándo la vieron", foco: `${c.id}-fecha`, partes: ["mes", "anio"], hacenFalta: ["anio"], valor: partirFecha(c.fecha), alError: (texto) => app.avisar(texto),
+      alCambiar: (v) => guardar("fecha", v ? escribirFecha(v) : "")
+    })),
     campo("nota", "Aclaración", c.nota, (v) => guardar("nota", v), "le cuesta el final"),
     el("div", { className: "editor__botones" },
       boton("boton boton--fuerte", "Listo", () => {

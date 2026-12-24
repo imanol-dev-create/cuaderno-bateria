@@ -4,7 +4,7 @@ import { BLOQUES, datosQueFaltan, detalleCancion, marcasDeAlumno, NIVELES, nombr
 import { bloqueDeModulo, modulosById, urlMetodoParaRef, vistoDelModulo } from "./metodo-helper.js";
 import { avisoRetirados, logo } from "./ui-alumnos.js";
 import { repertorioGrande } from "./ui-canciones.js";
-import { boton, el, enumerar, formatearFecha, nombreDiaPorId } from "./utils.js";
+import { boton, el, enumerar, formatearFecha, nombreDiaPorId, partirFecha } from "./utils.js";
 
 /** Todo lo que hay para mostrar en un bloque del Método: módulos vistos y ejercicios propios. */
 function contenidoDelMetodo(app, alumno, bloque) {
@@ -61,8 +61,8 @@ function barraDelDia(app, a) {
 function chipsDeDatos(a) {
   const { primeraClase, otrosInstrumentos } = a.datos;
   const chips = [textoEdad(a.datos)].filter(Boolean);
-  if (/^\d{4}/.test(primeraClase)) chips.push(`Arrancó en ${formatearFecha(primeraClase, true)}`);
-  else if (primeraClase) chips.push(`Arrancó: ${primeraClase}`);
+  const arranco = partirFecha(primeraClase);
+  if (arranco) chips.push(`Arrancó ${arranco.dia ? "el" : "en"} ${formatearFecha(primeraClase, true)}`);
   if (a.datos.bateria) chips.push(textoBateria(a.datos));
   if (otrosInstrumentos && otrosInstrumentos !== "Ninguno") chips.push(`También toca: ${otrosInstrumentos}`);
   if (a.pedidos.length > 0) chips.push(`Pidió ${a.pedidos.length === 1 ? "1 canción" : `${a.pedidos.length} canciones`}`);

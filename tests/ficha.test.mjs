@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  cambiarDeDia, completarAlumno, completarDatos, crearMarca, cumpleDeLaSemana, datosQueFaltan, edadDe, identificarCancion, limpiarInstrumentos, marcarMetodo, marcasDeAlumno,
+  cambiarDeDia, completarAlumno, completarDatos, crearMarca, cumpleDeLaSemana, datosQueFaltan, edadDe, elegirOpcion, identificarCancion, limpiarInstrumentos, marcarMetodo, marcasDeAlumno,
   migrarDesdeV1, nombrarLoQueFalta, partirLista, ponerBateria, ponerCumpleanos, ponerEdad, prepararCambio, sacarRetirados, sugerirCanciones, sumarCancion, textoBateria
 } from "../js/ficha.js";
 import { bloqueDeModulo, itemsByRef, modulosById, retiradosDelMetodo, vistoDelModulo } from "../js/metodo-helper.js";
@@ -153,7 +153,7 @@ test("datos dictados todos juntos", () => {
   assert.deepEqual([a.pedidos.length, a.notas.map((n) => n.texto)], [1, ["es zurdo"]]);
   assert.ok(listo.includes("edad") && listo.includes("una canción que pidió") && !listo.includes("nivel con que llegó"));
   assert.deepEqual(completarDatos(a, {}, [a]), []);
-  assert.equal(a.datos.duracion, "media hora");
+  assert.equal(a.datos.duracion, "Media hora");
 });
 
 test("cambiar de día: queda último en el nuevo", () => {
@@ -245,6 +245,26 @@ test("cumpleaños: se entiende como se escriba", () => {
   for (const t of ["03 / 2024", "3/ 3 / 2024", "marzo del 24", "3.2024"]) assert.equal(normalizarFecha(t), "2024-03", t);
 });
 
+test("duración y nivel: siempre una de las opciones", () => {
+  for (const t of ["media hora", "30 min", "1/2 hora", "Media hora"]) assert.equal(elegirOpcion("duracion", t), "Media hora", t);
+  for (const t of ["una hora", "1 hora", "60 minutos", "1h"]) assert.equal(elegirOpcion("duracion", t), "1 hora", t);
+  for (const t of ["45 min", "", "larga"]) assert.equal(elegirOpcion("duracion", t), "", t);
+  const niveles = { "desde cero": "De cero", "nunca tocó": "De cero", principiante: "Principiante", "nivel intermedio": "Intermedio", avanzado: "Avanzado", "sabía un par de ritmos": "", "": "" };
+  for (const [entra, sale] of Object.entries(niveles)) assert.equal(elegirOpcion("nivelInicial", entra), sale, entra);
+  // Lo que no es ninguna opción no se pierde, pero se vuelve a preguntar
+  const a = alumno({ datos: { duracion: "45 min", nivelInicial: "Desde cero" } });
+  assert.deepEqual([a.datos.duracion, a.datos.nivelInicial], ["45 min", "De cero"]);
+  assert.ok(datosQueFaltan(a).some((d) => d.id === "duracion"));
+  assert.ok(!datosQueFaltan(a).some((d) => d.id === "nivelInicial"));
+});
+
+test("primera clase: con el día o sin el día", () => {
+  const primera = (primeraClase) => alumno({ datos: { primeraClase } }).datos.primeraClase;
+  assert.deepEqual(["3/ 3 / 2024", "2024-03-03", "3 de marzo de 2024", "03/2024", "marzo 2024", "2024"].map(primera), ["2024-03-03", "2024-03-03", "2024-03-03", "2024-03", "2024-03", "2024"]);
+  assert.deepEqual([formatearFecha("2024-03-03", true), formatearFecha("2024-03", true), formatearFecha("2024-03-03")], ["3 de marzo de 2024", "marzo de 2024", "mar 2024"]);
+  assert.ok(datosQueFaltan(alumno({ datos: { primeraClase: "hace mucho" } })).some((d) => d.id === "primeraClase"));
+});
+
 test("cumpleaños: avisa toda la semana, y dice qué día", () => {
   // El 24 de diciembre de 2026 es jueves: la semana va del 21 al 27
   const aviso = (cumpleanos, hoy = "2026-12-24") => cumpleDeLaSemana({ cumpleanos }, hoy)?.texto || "";
@@ -299,7 +319,7 @@ test("datos de la versión anterior: el repertorio sale de las clases, en orden"
   });
   const [a] = alumnos;
   assert.deepEqual(a.repertorio.map((c) => [c.titulo, c.fecha, c.nota]), [["Seven Nation Army", "", ""], ["Flaca", "2026-11", "falta el final"], ["Tema suelto", "2026-12", ""]]);
-  assert.deepEqual([a.archivado, a.datos.duracion, a.datos.bateria, a.datos.cumpleanos, a.datos.nivelInicial], [true, "1 hora", "si", "14 de marzo", "Desde cero"]);
+  assert.deepEqual([a.archivado, a.datos.duracion, a.datos.bateria, a.datos.cumpleanos, a.datos.nivelInicial], [true, "1 hora", "si", "14 de marzo", "De cero"]);
   assert.deepEqual(a.notas.map((n) => n.texto), ["Toca con el hermano", "Le encanta Nirvana"]);
   assert.deepEqual(a.pedidos.map((p) => p.titulo), ["Enter Sandman"]);
   assert.equal(marcas[1].bloque, "ritmos");

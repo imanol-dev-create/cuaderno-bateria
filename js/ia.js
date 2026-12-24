@@ -5,7 +5,7 @@ import {
   FORMATO_CANCIONES, FORMATO_DATOS, GEMINI_API_BASE, LIVIANO, MODELOS
 } from "../data/reglas-ia.js";
 import {
-  cancionesConocidas, datosQueFaltan, detalleCancion, edadDe, faltaTipoDeBateria, marcasDeAlumno, NIVELES, nombrarLoQueFalta, textoBateria, textoEdad
+  cancionesConocidas, datosQueFaltan, detalleCancion, edadDe, faltaTipoDeBateria, marcasDeAlumno, NIVELES, nombrarLoQueFalta, OPCIONES, textoBateria, textoEdad
 } from "./ficha.js";
 import { generarResumenParaIA, modulosById, nombreModuloConNumero, vistoDelModulo } from "./metodo-helper.js";
 import {
@@ -31,7 +31,7 @@ function describirModulo(v, aclaracion) {
 
 /** "2024-03" -> "hace 2 años y 9 meses". Vacío si no hay mes y año. */
 function haceCuanto(fecha) {
-  const m = String(fecha).match(/^(\d{4})-(\d{2})$/);
+  const m = String(fecha).match(/^(\d{4})-(\d{2})(?:-\d{2})?$/);
   if (!m) return "";
   const [anio, mes] = hoyLocal().split("-").map(Number);
   const meses = (anio - Number(m[1])) * 12 + mes - Number(m[2]);
@@ -94,6 +94,7 @@ export function describirFichas({ estado, alumnoActivoId }) {
     ...TODOS_LOS_DIAS.map((d) => contar(d.nombre, activos.filter((a) => a.dia === d.id).sort((x, y) => x.orden - y.orden), (a) => a.nombre)),
     ...contarGrupos(agrupar(activos.filter((a) => a.datos.duracion), (a) => [[`Clase de ${nombreDeDuracion(a.datos.duracion)}`]])),
     contar("Falta anotar la duración de la clase", activos.filter((a) => !a.datos.duracion)),
+    ...OPCIONES.nivelInicial.map((nivel) => contar(`Llegaron con nivel "${nivel}"`, activos.filter((a) => a.datos.nivelInicial === nivel))),
     contar("Edades, del más chico al más grande", conEdad, (a) => `${nombre(a)} ${textoEdad(a.datos)}`),
     contar("Falta anotar la edad", activos.filter((a) => edadDe(a.datos) === null)),
     contar("Próximos cumpleaños, en orden", conCumple, (x) => x.texto),

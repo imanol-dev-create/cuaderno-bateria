@@ -39,14 +39,14 @@ ${canciones}`;
 export const FORMATO_DATOS = {
   type: "OBJECT",
   properties: {
-    primeraClase: texto("Cuándo empezó: AAAA-MM, o AAAA si solo dice el año"),
-    duracion: texto("Cuánto dura la clase: media hora, 1 hora..."),
+    primeraClase: texto("Cuándo empezó: AAAA-MM-DD, AAAA-MM si no dice el día, o AAAA si solo dice el año"),
+    duracion: texto("media hora o 1 hora"),
     edad: texto("Solo el número"),
     cumpleanos: texto("14 de marzo, o 14 de marzo de 2012 si dice el año"),
     bateria: texto("acustica, electronica, las dos, si (tiene pero no dice cuál) o no"),
     bateriaDetalle: texto("Marca u otro detalle de la batería"),
     otrosInstrumentos: texto("Qué otros instrumentos toca, o no"),
-    nivelInicial: texto("Con qué nivel llegó, con sus palabras"),
+    nivelInicial: texto("Con qué nivel llegó: de cero, principiante, intermedio o avanzado. Vacío si no está claro"),
     pedidos: { type: "ARRAY", nullable: true, items: { type: "STRING" }, description: "Canciones que pidió o quiere tocar" },
     notas: { type: "ARRAY", nullable: true, items: { type: "STRING" }, description: "Otras cosas para tener en cuenta de la persona" }
   }
@@ -61,7 +61,7 @@ export function construirPromptDatos(hoy) {
 - "notas" es para lo que no entra en otro campo y sirve recordar ("es zurdo", "toca con el hermano").
 
 Ejemplo: "tiene 12 años cumple el 14 de marzo arrancó en marzo del 24 la clase es de media hora tiene batería electrónica una alesis toca un poco la guitarra empezó desde cero y me pidió enter sandman ah y es zurdo"
-{"primeraClase":"2024-03","duracion":"media hora","edad":"12","cumpleanos":"14 de marzo","bateria":"electronica","bateriaDetalle":"una Alesis","otrosInstrumentos":"un poco la guitarra","nivelInicial":"desde cero","pedidos":["Enter Sandman"],"notas":["es zurdo"]}`;
+{"primeraClase":"2024-03","duracion":"media hora","edad":"12","cumpleanos":"14 de marzo","bateria":"electronica","bateriaDetalle":"una Alesis","otrosInstrumentos":"un poco la guitarra","nivelInicial":"de cero","pedidos":["Enter Sandman"],"notas":["es zurdo"]}`;
 }
 
 /** Para contestar preguntas. Va en una consulta aparte, así no se mezcla con lo que se anota. */

@@ -46,39 +46,46 @@ export function nombreDiaPorId(diaId) {
 /** Deja igual todas las formas de separar números: "24/ 12 / 2011", "24.12.2011", "24 12 2011" y "24 del 12 del 2011" son 24/12/2011. */
 const juntarFecha = (texto) => String(texto ?? "").trim().toLowerCase().replace(/(\d)(?:\s*[/.–-]\s*|\s+(?:del?\s+)?)(?=\d)/g, "$1/");
 
+/** "2024-03-15", "2024-03" o "2024" en partes, y al revés. Lo que no se sabe queda en null. */
+export function partirFecha(fecha) {
+  const m = String(fecha || "").match(/^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$/);
+  return m ? { anio: Number(m[1]), mes: Number(m[2]) || null, dia: Number(m[3]) || null } : null;
+}
+export const escribirFecha = ({ anio, mes, dia }) => [anio, mes, mes && dia].filter(Boolean).map((n) => String(n).padStart(2, "0")).join("-");
+
 /** "11" es 2011 y "98" es 1998. */
-const anioEntero = (a) => (a.length === 4 ? Number(a) : Number(a) + (Number(a) > new Date().getFullYear() % 100 ? 1900 : 2000));
+export const anioEntero = (a) => (a.length === 4 ? Number(a) : Number(a) + (Number(a) > new Date().getFullYear() % 100 ? 1900 : 2000));
 
 /**
  * Las fechas de la ficha son aproximadas: alcanza con el mes o el año.
  * Devuelve "AAAA-MM" o "AAAA" si lo entiende; si no, deja el texto tal como vino ("hace mucho").
  */
-export function normalizarFecha(texto) {
+export function normalizarFecha(texto, conDia = false) {
   const original = String(texto ?? "").trim();
   const t = juntarFecha(original);
-  const armar = (anio, mes) => (mes >= 1 && mes <= 12 ? `${anio}-${String(mes).padStart(2, "0")}` : original);
+  const armar = (anio, mes, dia) => (mes >= 1 && mes <= 12 ? escribirFecha({ anio, mes: Number(mes), dia: conDia && dia >= 1 && dia <= 31 ? Number(dia) : null }) : original);
 
   let m = t.match(/^(\d{4})$/);
   if (m) return m[1];
-  m = t.match(/^(\d{4})\/(\d{1,2})(\/\d{1,2})?$/);
-  if (m) return armar(m[1], Number(m[2]));
-  m = t.match(/^(?:\d{1,2}\/)?(\d{1,2})\/(\d{4})$/) || t.match(/^\d{1,2}\/(\d{1,2})\/(\d{2})$/);
-  if (m) return armar(anioEntero(m[2]), Number(m[1]));
-  m = t.match(/^(?:\d{1,2} de )?([a-zñ]{3,})\.?(?: de| del)? (\d{4}|\d{2})$/);
+  m = t.match(/^(\d{4})\/(\d{1,2})(?:\/(\d{1,2}))?$/);
+  if (m) return armar(m[1], m[2], m[3]);
+  m = t.match(/^(?:(\d{1,2})\/)?(\d{1,2})\/(\d{4})$/) || t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2})$/);
+  if (m) return armar(anioEntero(m[3]), m[2], m[1]);
+  m = t.match(/^(?:(\d{1,2}) de )?([a-zñ]{3,})\.?(?: de| del)? (\d{4}|\d{2})$/);
   if (m) {
-    const inicio = m[1].slice(0, 3).replace("set", "sep"); // "setiembre"
+    const inicio = m[2].slice(0, 3).replace("set", "sep"); // "setiembre"
     const mes = MESES.findIndex((nombre) => nombre.startsWith(inicio));
-    if (mes !== -1) return armar(anioEntero(m[2]), mes + 1);
+    if (mes !== -1) return armar(anioEntero(m[3]), mes + 1, m[1]);
   }
   return original;
 }
 
 /** "2024-03" -> "mar 2024" (o "marzo de 2024" con `larga`). */
 export function formatearFecha(fecha, larga = false) {
-  const m = String(fecha || "").match(/^(\d{4})-(\d{2})$/);
+  const m = String(fecha || "").match(/^(\d{4})-(\d{2})(?:-(\d{2}))?$/);
   const mes = m && MESES[Number(m[2]) - 1];
   if (!mes) return fecha || "";
-  return larga ? `${mes} de ${m[1]}` : `${mes.slice(0, 3)} ${m[1]}`;
+  return larga ? `${m[3] ? `${Number(m[3])} de ` : ""}${mes} de ${m[1]}` : `${mes.slice(0, 3)} ${m[1]}`;
 }
 
 /** Minutos de una duración escrita como salga: "media hora", "1 hora y media", "45 min". Null si no se entiende. */
