@@ -104,7 +104,7 @@ export const GEMINI_RESPONSE_SCHEMA = {
           valor: { type: "STRING", nullable: true },
 
           // Para pedidos / alumnos
-          alumnoId: { type: "STRING", nullable: true },
+          alumnoId: { type: "STRING", nullable: true, description: "Solo si la acción es para un alumno distinto del ALUMNO ABIERTO: su ID corto (a1, a2...)." },
           pedidoId: { type: "STRING", nullable: true },
           nombreAlumno: { type: "STRING", nullable: true },
           dia: {
@@ -150,6 +150,10 @@ REGLAS FUNDAMENTALES:
 3. Si algo es AMBIGUO o NO EXISTE (ej. dos alumnos con el mismo nombre, o "el ritmo 40 de bombo en semis" cuando solo hay 8 por frase, o "el grupo de 5 de stickings" donde hay dos), NO adivines: devolvé "duda" con una pregunta breve de una línea y "acciones": [].
 4. DESTINO DE FECHA: Todo dictado va a la clase de HOY salvo que el profesor nombre explícitamente otra fecha pasada (en formato AAAA-MM-DD, calculada sobre la fecha de hoy del contexto; nunca fecha futura).
 5. CONSERVÁ LAS PALABRAS DEL PROFESOR: Cuando haya una aclaración/nota en un ejercicio ("le cuesta bastante el bombo", "casi lo tiene", "no le gusta mucho, no insistir"), guardala en "nota" con sus palabras literales, sin resumir ni formalizar.
+6. ALUMNO DE DESTINO: Todo va al ALUMNO ABIERTO, salvo que el profesor diga claramente que es para otro.
+   - Si es para otro alumno de la lista, poné su ID corto en "alumnoId" en cada una de esas acciones.
+   - Si pide crear un alumno y anotarle algo, emití primero "crearAlumno" y después lo de ese alumno.
+   - Si nombra a un alumno que no está en la lista y no pidió crearlo, preguntá en "duda".
 
 VOCABULARIO DEL PROFESOR:
 - chancha = tom de piso | tambor = redoblante | aro = golpe de aro | semis = semicorcheas | D/I/B = derecha/izquierda/bombo | 1 y 1 = manos alternadas.

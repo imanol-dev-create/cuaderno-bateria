@@ -1468,6 +1468,14 @@ button, input, textarea, select {
   display: flex;
   gap: 8px;
 }
+
+/* El texto de la barra cambió: lo que muestra la vista previa ya no vale */
+.preview-card.desactualizada {
+  background: #FFFBEB;
+  border-color: #F59E0B;
+}
+.preview-card.desactualizada .preview-titulo { color: #92400E; }
+.preview-card.desactualizada .preview-lista { opacity: 0.45; }
 .preview-lista {
   margin: 0;
   padding-left: 20px;
@@ -1640,7 +1648,11 @@ button, input, textarea, select {
   cursor: pointer;
   box-shadow: 0 3px 10px rgba(22, 163, 74, 0.28);
 }
-.btn-confirmar:hover { background: #15803D; }
+.btn-confirmar:hover:not(:disabled) { background: #15803D; }
+.btn-confirmar:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
 
 .btn-secundario {
   background: var(--bg-surface);

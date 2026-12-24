@@ -46,13 +46,23 @@ cuaderno-bateria/
 │   ├── ui-alumno.js            # Hoja de hoy / historial, fotos y desplegables de Repertorio y Ficha
 │   └── app.js                  # Controlador principal, vista previa "Entendí esto → Confirmar" y panel lateral de chat
 ├── tests/
-│   └── acciones.test.mjs       # Pruebas automáticas ejecutables con `node --test`
-└── .gitignore                  # Bloquea `cuaderno-*.json` para que ningún backup se suba a GitHub
+│   ├── acciones.test.mjs       # Pruebas automáticas ejecutables con `node --test`
+│   └── datos-seguros.test.mjs  # Alumno correcto, "Sin ver", notas pendientes, Deshacer y backups
+└── .gitignore                  # Bloquea `*.json` para que ningún backup se suba a GitHub
 ```
+
+## Reglas para no perder ni mezclar datos
+
+- **El alumno queda fijo al tocar Enviar.** Después de consultar a la IA se usa siempre ese (`origenId` en `js/app.js`), nunca el que esté abierto en ese momento. Solo cambia si el dictado crea, abre o nombra a otro, y la vista previa lo muestra.
+- **Al confirmar se recalcula todo** con los datos de ese momento, para no pisar lo que haya cambiado con la vista previa abierta.
+- **Todo lo que se escribe es todo o nada** (`aplicarCambiosAtomicos` en `js/storage.js`), incluida la nota pendiente que se está procesando.
+- **"Sin ver" es una marca como las demás:** la más cercana al ejercicio manda (ítem, después frase o bloque, después módulo).
+- **Lo que no pasa por Deshacer llama a `limpiarUndo()`**, para que un Deshacer viejo no lo pise.
 
 ## Convivencia con la app del Método en `imanol-dev-create.github.io`
 
 - **IndexedDB propia:** `cuaderno_bateria` (el Método no usa IndexedDB).
 - **`localStorage` aislado:** todas las claves llevan prefijo `cuaderno_` (`cuaderno_api_key`, `cuaderno_borrador`, `cuaderno_ultimo_backup`, `cuaderno_ocultar_notas`). El código nunca llama a `localStorage.clear()`.
+- **Backups:** un archivo con un solo registro roto se rechaza entero. Antes de restaurar se descarga una copia de lo que hay, y si algo falla no cambia nada. El `.gitignore` no frena los archivos que se arrastran en la web de GitHub: nunca subir un `cuaderno-*.json`.
 - **Sin claves ni datos personales en el repo:** el repositorio contiene solo el código, el mapa del Método y el catálogo semilla de canciones.
-- **Pruebas unitarias:** correr `node --test` desde la carpeta del proyecto para verificar la lógica pura de `js/metodo-helper.js` y `js/acciones.js`.
+- **Pruebas unitarias:** correr `node --test` desde la carpeta del proyecto para verificar la lógica pura de `js/metodo-helper.js`, `js/acciones.js` y la validación de backups.

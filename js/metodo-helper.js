@@ -72,51 +72,43 @@ export function refsInternasDeGrupo(grupoRef) {
  * Herencia de estado en 3 niveles (item > grupo > módulo > gris),
  * respetando la regla `desde`: si un ítem nuevo se agregó después de la fecha
  * en que se marcó el módulo/grupo entero, NO queda cubierto por esa marca.
+ * "Sin ver" (`nada`) vale como cualquier otra marca: la más cercana al ítem es la que manda.
  */
-export function obtenerEstadoEfectivo(itemRef, marcasMap) {
-  const item = itemsByRef.get(itemRef);
-  const mod = moduloOfRef.get(itemRef);
-  const grupo = grupoOfRef.get(itemRef);
-
-  const directa = marcasMap.get(itemRef);
+export function obtenerEstadoEfectivo(ref, marcasMap) {
+  const directa = marcasMap.get(ref);
   if (directa) {
     return {
       estado: directa.estado || "nada",
       nota: directa.nota || "",
       fecha: directa.fecha || "",
       heredado: false,
-      fuenteRef: itemRef
+      fuenteRef: ref
     };
   }
+  return obtenerEstadoHeredado(ref, marcasMap);
+}
 
-  if (grupo) {
-    const mGrupo = marcasMap.get(grupo.ref);
-    if (mGrupo && mGrupo.estado && mGrupo.estado !== "nada") {
-      if (!item?.desde || (mGrupo.fecha && mGrupo.fecha >= item.desde)) {
-        return {
-          estado: mGrupo.estado,
-          nota: mGrupo.nota || "",
-          fecha: mGrupo.fecha || "",
-          heredado: true,
-          fuenteRef: grupo.ref
-        };
-      }
-    }
-  }
+/**
+ * Lo que un ítem o grupo recibe de los niveles de arriba, sin mirar su propia marca.
+ */
+export function obtenerEstadoHeredado(ref, marcasMap) {
+  const item = itemsByRef.get(ref);
+  const mod = moduloOfRef.get(ref);
+  const superiores = [];
+  if (grupoOfRef.has(ref)) superiores.push(grupoOfRef.get(ref).ref);
+  if (mod && ref !== refDeModulo(mod.id)) superiores.push(refDeModulo(mod.id));
 
-  if (mod) {
-    const mMod = marcasMap.get(refDeModulo(mod.id));
-    if (mMod && mMod.estado && mMod.estado !== "nada") {
-      if (!item?.desde || (mMod.fecha && mMod.fecha >= item.desde)) {
-        return {
-          estado: mMod.estado,
-          nota: mMod.nota || "",
-          fecha: mMod.fecha || "",
-          heredado: true,
-          fuenteRef: refDeModulo(mod.id)
-        };
-      }
-    }
+  for (const refSuperior of superiores) {
+    const marca = marcasMap.get(refSuperior);
+    if (!marca || !marca.estado) continue;
+    if (item?.desde && !(marca.fecha && marca.fecha >= item.desde)) continue;
+    return {
+      estado: marca.estado,
+      nota: marca.nota || "",
+      fecha: marca.fecha || "",
+      heredado: true,
+      fuenteRef: refSuperior
+    };
   }
 
   return { estado: "nada", nota: "", fecha: "", heredado: false, fuenteRef: null };

@@ -21,6 +21,7 @@ export class ControladorDictado {
     this.tiemposReinicio = [];
     this.reintentosRed = 0;
     this.timerReinicio = null;
+    this.alCerrar = null;
   }
 
   esCompatible() {
@@ -60,6 +61,21 @@ export class ControladorDictado {
     } else {
       this._consolidarYCerrar();
     }
+  }
+
+  /**
+   * Frena y espera el texto final, que el navegador entrega un instante después de frenar.
+   */
+  detenerYEsperar(maxMs = 1500) {
+    if (!this.grabando) return Promise.resolve();
+    return new Promise((resolve) => {
+      const tope = setTimeout(() => this._consolidarYCerrar(), maxMs);
+      this.alCerrar = () => {
+        clearTimeout(tope);
+        resolve();
+      };
+      this.detener();
+    });
   }
 
   _arrancarSesion() {
@@ -148,7 +164,9 @@ export class ControladorDictado {
         return;
       }
 
-      // Re-enganche automático tras 250ms si sigue grabando
+      // Re-enganche automático tras 250ms si sigue grabando. Esta sesión ya terminó: si se toca
+      // Frenar en el medio, no hay nada que frenar y se cierra en el momento
+      this.recognition = null;
       clearTimeout(this.timerReinicio);
       this.timerReinicio = setTimeout(() => {
         if (!this.detenidoPorUsuario) this._arrancarSesion();
@@ -171,9 +189,12 @@ export class ControladorDictado {
       this.provisorio = "";
       this.onTexto(this.confirmado);
     }
+    if (this.recognition) this.recognition.onresult = this.recognition.onend = null;
     this.recognition = null;
     this.grabando = false;
     this.onEstado("inactivo");
+    if (this.alCerrar) this.alCerrar();
+    this.alCerrar = null;
   }
 
   _unirFragmento(base, extra) {

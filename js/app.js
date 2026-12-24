@@ -11,6 +11,7 @@ import {
   guardarMarcaDirecta,
   guardarNotaPendiente,
   hayUndoDisponible,
+  limpiarUndo,
   previsualizarLote,
   reordenarAlumnosEnDia
 } from "./acciones.js";
@@ -47,9 +48,14 @@ const appState = {
   ocultarNotas: storage.leerLS(storage.LS_KEYS.OCULTAR_NOTAS, "0") === "1",
   chatAbierto: false,
   historialChat: [],
-  planPendiente: null, // Vista previa "Entendí esto → Confirmar"
-  notaPendienteEnProceso: null, // { clase, notaId } si estamos reintentando una nota pendiente
+  // Vista previa "Entendí esto → Confirmar": { plan, acciones, tablasCortas, origenId, texto, fechaHoy, notaId }.
+  // `origenId` es el alumno que estaba abierto al tocar Enviar, y no cambia aunque se abra a otro.
+  planPendiente: null,
+  borradores: storage.leerBorradores(), // Texto de la barra, uno por alumno
+  dictadoPara: "", // De quién es lo que se está grabando
+  esperandoDictado: false,
   procesandoIA: false,
+  guardando: false,
   fotosCacheUrls: [], // ObjectURLs activos para liberar memoria al re-renderizar
   persistenciaConcedida: false,
   streamCamara: null
@@ -119,10 +125,7 @@ const dom = {
 
 // Controlador de dictado continuo
 const dictado = new ControladorDictado({
-  onTexto: (txt) => {
-    dom.inputDictado.value = txt;
-    storage.escribirLS(storage.LS_KEYS.BORRADOR, txt);
-  },
+  onTexto: (txt) => escribirBorrador(appState.dictadoPara, txt),
   onEstado: (st) => {
     dom.btnMic.classList.remove("grabando", "error");
     if (st === "grabando") {
@@ -153,9 +156,8 @@ async function iniciar() {
   await storage.sembrarCatalogoInicial();
   await recargarEstado();
 
-  // Recuperar borrador si hubo cierre accidental
-  const borradorPrev = storage.leerLS(storage.LS_KEYS.BORRADOR, "");
-  if (borradorPrev) dom.inputDictado.value = borradorPrev;
+  // Recuperar borrador si hubo cierre accidental (el de cada alumno vuelve al abrirlo)
+  dom.inputDictado.value = leerBorrador(null);
 
   enlazarEventos();
   renderTodo();
@@ -164,6 +166,45 @@ async function iniciar() {
 async function recargarEstado() {
   appState.estado = await storage.cargarEstadoCompleto();
   actualizarAvisoBackup();
+  if (!hayUndoDisponible()) dom.btnDeshacer.classList.add("oculto");
+}
+
+// --- Borradores: cada alumno tiene su propio texto en la barra, así nunca pasa de uno a otro ---
+function leerBorrador(alumnoId) {
+  return appState.borradores[alumnoId || ""] || "";
+}
+
+function escribirBorrador(alumnoId, texto) {
+  const clave = alumnoId || "";
+  if (texto) appState.borradores[clave] = texto;
+  else delete appState.borradores[clave];
+  storage.guardarBorradores(appState.borradores);
+  if (clave === (appState.alumnoActivoId || "") && dom.inputDictado.value !== texto) dom.inputDictado.value = texto;
+  pintarEstadoPreview();
+}
+
+/** Vacía la barra solo si sigue teniendo el texto que ya se usó: lo que se escribió después se conserva. */
+function vaciarBorradorUsado(alumnoId, textoUsado) {
+  if (leerBorrador(alumnoId).trim() === textoUsado) escribirBorrador(alumnoId, "");
+}
+
+function cambiarAlumnoActivo(alumnoId) {
+  if (dictado.grabando) dictado.detener();
+  // Un texto escrito sin alumno abierto pasa al que se abre, si no se envió todavía
+  const suelto = leerBorrador(null);
+  const sueltoEnUso = appState.procesandoIA || (appState.planPendiente && !appState.planPendiente.origenId);
+  if (!appState.alumnoActivoId && alumnoId && suelto && !sueltoEnUso && !leerBorrador(alumnoId)) {
+    escribirBorrador(null, "");
+    escribirBorrador(alumnoId, suelto);
+    if (!appState.dictadoPara) appState.dictadoPara = alumnoId;
+  }
+  appState.alumnoActivoId = alumnoId;
+  dom.inputDictado.value = leerBorrador(alumnoId);
+  pintarEstadoPreview();
+}
+
+function nombreAlumno(alumnoId) {
+  return appState.estado.alumnos.find((a) => a.id === alumnoId)?.nombre || "";
 }
 
 function actualizarFechaSiCambioMedianoche() {
@@ -192,9 +233,8 @@ function enlazarEventos() {
   });
 
   dom.btnHome.addEventListener("click", () => {
-    appState.alumnoActivoId = null;
+    cambiarAlumnoActivo(null);
     appState.panelAbierto = null;
-    cerrarPreview();
     renderTodo();
   });
 
@@ -235,40 +275,51 @@ function enlazarEventos() {
 
   // Micrófono y barra de dictado
   dom.btnMic.addEventListener("click", () => {
-    if (dictado.grabando) dictado.detener();
-    else dictado.iniciar(dom.inputDictado.value);
+    if (dictado.grabando) {
+      dictado.detener();
+    } else {
+      appState.dictadoPara = appState.alumnoActivoId || "";
+      dictado.iniciar(dom.inputDictado.value);
+    }
   });
 
   dom.inputDictado.addEventListener("input", () => {
-    storage.escribirLS(storage.LS_KEYS.BORRADOR, dom.inputDictado.value);
+    escribirBorrador(appState.alumnoActivoId, dom.inputDictado.value);
   });
 
   dom.inputDictado.addEventListener("keydown", (ev) => {
     if (ev.key === "Enter" && !ev.shiftKey) {
       ev.preventDefault();
-      if (appState.planPendiente) confirmarPlanPendiente();
-      else enviarDictado();
+      // Si el texto cambió desde la vista previa, Enter vuelve a consultar en vez de guardar lo viejo
+      const esLaDeEsteAlumno = appState.planPendiente?.origenId === appState.alumnoActivoId;
+      if (esLaDeEsteAlumno && previewVigente() && !dictado.grabando) confirmarPlanPendiente();
+      else enviarDesdeBarra();
     }
   });
 
-  dom.btnEnviar.addEventListener("click", () => {
-    if (dictado.grabando) dictado.detener();
-    setTimeout(() => enviarDictado(), 80);
-  });
+  dom.btnEnviar.addEventListener("click", enviarDesdeBarra);
 
   // Preview "Entendí esto → Confirmar"
   dom.btnPreviewConfirmar.addEventListener("click", confirmarPlanPendiente);
   dom.btnPreviewCancelar.addEventListener("click", () => {
+    const pend = appState.planPendiente;
     cerrarPreview();
+    // La nota pendiente sigue en su hoja: no hace falta dejarla también en la barra
+    if (pend?.notaId) vaciarBorradorUsado(pend.origenId, pend.texto);
     dom.inputDictado.focus();
   });
 
   // Toast y Deshacer
   dom.btnDeshacer.addEventListener("click", async () => {
-    const res = await deshacerUltimo(storage);
-    await recargarEstado();
-    renderTodo();
-    mostrarToast(res.mensaje, res.ok ? "ok" : "aviso", false);
+    try {
+      const res = await deshacerUltimo(storage);
+      await recargarEstado();
+      if (appState.alumnoActivoId && !nombreAlumno(appState.alumnoActivoId)) cambiarAlumnoActivo(null);
+      renderTodo();
+      mostrarToast(res.mensaje, res.ok ? "ok" : "aviso", false);
+    } catch (err) {
+      mostrarToast(`No se pudo deshacer (tus datos quedaron como estaban): ${err.message}`, "aviso", true);
+    }
   });
   dom.btnToastCerrar.addEventListener("click", () => dom.toastTira.classList.add("oculto"));
 
@@ -373,13 +424,12 @@ function renderSidebar() {
 }
 
 function seleccionarAlumno(alumnoId) {
-  appState.alumnoActivoId = alumnoId;
+  cambiarAlumnoActivo(alumnoId);
   appState.fechaHoyActual = hoyLocal();
   appState.fechaVista = appState.fechaHoyActual; // Abre siempre directo en la hoja de HOY
   appState.panelAbierto = null;
   appState.mapaUI = { moduloAbiertoId: null, grupoAbiertoRef: null, refEditando: null };
   appState.historialChat = []; // Limpia conversación al cambiar de alumno
-  cerrarPreview();
 
   const al = appState.estado.alumnos.find((a) => a.id === alumnoId);
   if (al && al.estado !== "archivado") {
@@ -458,10 +508,10 @@ async function renderAlumno() {
           renderAlumno();
         },
         onGuardarMarca: async (ref, estadoMarca, nota, extraTitulo) => {
-          await guardarMarcaDirecta(alumno.id, ref, estadoMarca, nota, extraTitulo, appState.estado, storage, hoyLocal());
+          const cambio = await guardarMarcaDirecta(alumno.id, ref, estadoMarca, nota, extraTitulo, appState.estado, storage, hoyLocal());
           await recargarEstado();
           renderAlumno();
-          mostrarToast(`Actualizado en ${alumno.nombre}`, "ok", true);
+          mostrarToast(cambio ? `Actualizado en ${alumno.nombre}` : "Sin cambios", "ok", cambio);
         },
         onMarcarModuloOGrupo: async (params) => {
           await ejecutarAccionDirecta([{
@@ -489,7 +539,7 @@ async function renderAlumno() {
         onGuardarFicha: async (datos) => {
           const alCopia = JSON.parse(JSON.stringify(alumno));
           alCopia.ficha = { ...(alCopia.ficha || {}), ...datos };
-          await storage.aplicarCambiosAtomicos([{ store: "alumnos", op: "put", value: alCopia }]);
+          await guardarSinDeshacer([{ store: "alumnos", op: "put", value: alCopia }]);
           await recargarEstado();
           renderAlumno();
           mostrarToast(`Ficha de ${alumno.nombre} actualizada`, "ok", false);
@@ -498,7 +548,7 @@ async function renderAlumno() {
         onQuitarRepertorioPrevio: async (cid) => {
           const alCopia = JSON.parse(JSON.stringify(alumno));
           alCopia.ficha.repertorioPrevio = (alCopia.ficha.repertorioPrevio || []).filter((id) => id !== cid);
-          await storage.aplicarCambiosAtomicos([{ store: "alumnos", op: "put", value: alCopia }]);
+          await guardarSinDeshacer([{ store: "alumnos", op: "put", value: alCopia }]);
           await recargarEstado();
           renderAlumno();
         },
@@ -506,7 +556,7 @@ async function renderAlumno() {
         onQuitarDatoCurioso: async (did) => {
           const alCopia = JSON.parse(JSON.stringify(alumno));
           alCopia.ficha.datosCuriosos = (alCopia.ficha.datosCuriosos || []).filter((d) => d.id !== did);
-          await storage.aplicarCambiosAtomicos([{ store: "alumnos", op: "put", value: alCopia }]);
+          await guardarSinDeshacer([{ store: "alumnos", op: "put", value: alCopia }]);
           await recargarEstado();
           renderAlumno();
         },
@@ -554,17 +604,19 @@ async function renderAlumno() {
       renderAlumno();
       mostrarToast("Foto quitada de la clase.", "ok", false);
     },
-    onReintentarNotaPendiente: (clase, nota) => {
-      appState.notaPendienteEnProceso = { clase, notaId: nota.id };
-      dom.inputDictado.value = nota.texto;
-      enviarDictado();
-    },
+    onReintentarNotaPendiente: (clase, nota) => procesarNotaPendiente(alumno.id, nota),
     onBorrarNotaPendiente: async (clase, notaId) => {
       await eliminarNotaPendiente(clase, notaId, storage);
       await recargarEstado();
       renderAlumno();
     }
   });
+}
+
+/** Para los cambios que no pasan por Deshacer: descarta el anterior, que los pisaría. */
+async function guardarSinDeshacer(ops) {
+  await storage.aplicarCambiosAtomicos(ops);
+  limpiarUndo();
 }
 
 // --- Ejecución directa (clics manuales en botones/mapa) ---
@@ -579,32 +631,55 @@ async function ejecutarAccionDirecta(acciones) {
     mostrarToast(prev.error, "aviso", false);
     return;
   }
-  const res = await aplicarPlan(prev.plan, storage);
-  await recargarEstado();
-  if (res.navegacion?.tipo === "abrirAlumno") {
-    seleccionarAlumno(res.navegacion.alumnoId);
-  } else {
-    if (res.volverAHoy) appState.fechaVista = hoyLocal();
-    renderTodo();
+  try {
+    const res = await aplicarPlan(prev.plan, storage);
+    await recargarEstado();
+    if (res.navegacion?.tipo === "abrirAlumno") {
+      seleccionarAlumno(res.navegacion.alumnoId);
+    } else {
+      if (res.volverAHoy) appState.fechaVista = hoyLocal();
+      renderTodo();
+    }
+    mostrarToast(res.resumenTira, "ok", res.huboCambios);
+  } catch (err) {
+    mostrarToast(`No se pudo guardar (tus datos quedaron como estaban): ${err.message}`, "aviso", false);
   }
-  mostrarToast(res.resumenTira, "ok", hayUndoDisponible());
 }
 
 // --- Flujo de dictado -> IA -> Vista previa "Entendí esto" -> Confirmar -> Deshacer ---
-async function enviarDictado() {
+/** Lo que hacen el botón Enviar y Enter. El alumno queda fijo desde este momento. */
+async function enviarDesdeBarra() {
+  if (appState.procesandoIA || appState.esperandoDictado) return;
+  const origenId = appState.alumnoActivoId;
+  if (dictado.grabando) {
+    appState.esperandoDictado = true;
+    await dictado.detenerYEsperar();
+    appState.esperandoDictado = false;
+  }
+
+  const pend = appState.planPendiente;
+  if (pend && pend.origenId !== origenId) {
+    mostrarToast(`Primero confirmá o cancelá lo de ${pend.plan.alumnoNombre || "la vista previa"}.`, "aviso", false);
+    return;
+  }
+  // Si es la corrección de una nota pendiente, la nota se borra recién al guardar
+  await enviarDictado({ origenId, notaId: pend?.notaId || null });
+}
+
+async function enviarDictado({ origenId, notaId = null }) {
   if (appState.procesandoIA) return;
   actualizarFechaSiCambioMedianoche();
 
-  const texto = dom.inputDictado.value.trim();
+  const texto = leerBorrador(origenId).trim();
   if (!texto) return;
 
   // Atajo natural: "procesá lo pendiente"
   if (normalizarTexto(texto) === "procesa lo pendiente" || normalizarTexto(texto) === "procesar lo pendiente") {
-    await procesarTodasLasPendientes();
+    escribirBorrador(origenId, "");
+    await procesarPendientesDeHoy(origenId);
     return;
   }
 
-  storage.escribirLS(storage.LS_KEYS.BORRADOR, texto);
   appState.procesandoIA = true;
   dom.btnEnviar.disabled = true;
   dom.enviarLabel.textContent = "Pensando...";
@@ -618,13 +693,14 @@ async function enviarDictado() {
       apiKey,
       textoUsuario: texto,
       estado: appState.estado,
-      alumnoActivoId: appState.alumnoActivoId,
+      alumnoActivoId: origenId,
       fechaHoy,
-      historialChat: appState.historialChat
+      historialChat: appState.historialChat.filter((m) => m.alumnoId === origenId)
     });
 
+    // Desde acá puede haber otro alumno abierto: todo se resuelve con `origenId`, nunca con el que se ve
     if (!resIA.ok) {
-      await guardarComoPendienteSiHayAlumno(texto, resIA.mensajeUsuario);
+      await guardarComoPendienteSiHayAlumno({ origenId, notaId, texto, mensaje: resIA.mensajeUsuario, fechaHoy });
       return;
     }
 
@@ -632,64 +708,45 @@ async function enviarDictado() {
 
     // Caso 1: Duda / ambigüedad -> abrir panel lateral, sin tocar datos
     if (duda) {
-      appState.historialChat.push({ rol: "user", texto }, { rol: "duda", texto: duda });
-      appState.chatAbierto = true;
-      renderChat();
+      agregarAlChat(origenId, { rol: "user", texto }, { rol: "duda", texto: duda });
       mostrarToast("La IA necesita una aclaración (mirá el panel derecho).", "aviso", false);
       return;
     }
 
     // Caso 2: Pregunta / consulta -> abrir panel lateral con la respuesta
     if (respuesta && (!acciones || acciones.length === 0)) {
-      appState.historialChat.push({ rol: "user", texto }, { rol: "ai", texto: respuesta });
-      appState.chatAbierto = true;
-      dom.inputDictado.value = "";
-      storage.escribirLS(storage.LS_KEYS.BORRADOR, "");
-      renderChat();
+      agregarAlChat(origenId, { rol: "user", texto }, { rol: "ai", texto: respuesta });
+      vaciarBorradorUsado(origenId, texto);
       return;
     }
 
     // Caso 3: Acciones propuestas -> validar localmente TODO O NADA
     if (!acciones || acciones.length === 0) {
-      await guardarComoPendienteSiHayAlumno(texto, "No entendí qué guardar: quedó como nota pendiente");
+      await guardarComoPendienteSiHayAlumno({ origenId, notaId, texto, mensaje: "No entendí qué guardar: quedó como nota pendiente", fechaHoy });
       return;
     }
 
-    const prev = previsualizarLote(acciones, {
-      estado: appState.estado,
-      alumnoActivoId: appState.alumnoActivoId,
-      fechaHoy,
-      tablasCortas: resIA.tablasCortas
-    });
+    const pend = { acciones, tablasCortas: resIA.tablasCortas, origenId, texto, fechaHoy, notaId };
+    const prev = calcularPlan(pend);
 
     if (!prev.ok) {
       // Si falló la validación local (ej. ritmo que no existe), avisamos claro sin romper nada
-      appState.historialChat.push(
-        { rol: "user", texto },
-        { rol: "duda", texto: `No se aplicó nada: ${prev.error}` }
-      );
-      appState.chatAbierto = true;
-      renderChat();
+      agregarAlChat(origenId, { rol: "user", texto }, { rol: "duda", texto: `No se aplicó nada: ${prev.error}` });
       mostrarToast(`No se aplicó nada: ${prev.error}`, "aviso", false);
       return;
     }
 
     // Si es solo abrir un alumno (navegación, no escribe datos), aplicar directo
-    if (prev.plan.ops.length === 0 && prev.plan.navegacion?.tipo === "abrirAlumno") {
-      dom.inputDictado.value = "";
-      storage.escribirLS(storage.LS_KEYS.BORRADOR, "");
+    if (prev.plan.ops.length === 0 && prev.plan.navegacion && origenId === appState.alumnoActivoId) {
+      vaciarBorradorUsado(origenId, texto);
       seleccionarAlumno(prev.plan.navegacion.alumnoId);
       mostrarToast(prev.plan.resumenHumano.join(" · "), "ok", false);
       return;
     }
 
     // Mostrar vista previa de 1 segundo: "Entendí esto → Confirmar"
-    if (respuesta) {
-      appState.historialChat.push({ rol: "user", texto }, { rol: "ai", texto: respuesta });
-      appState.chatAbierto = true;
-      renderChat();
-    }
-    mostrarPreview(prev.plan);
+    if (respuesta) agregarAlChat(origenId, { rol: "user", texto }, { rol: "ai", texto: respuesta });
+    mostrarPreview({ ...pend, plan: prev.plan });
   } finally {
     appState.procesandoIA = false;
     dom.btnEnviar.disabled = false;
@@ -697,46 +754,94 @@ async function enviarDictado() {
   }
 }
 
-async function guardarComoPendienteSiHayAlumno(texto, mensaje) {
-  if (appState.alumnoActivoId && !appState.notaPendienteEnProceso) {
-    await guardarNotaPendiente(appState.alumnoActivoId, texto, mensaje, appState.estado, storage, hoyLocal());
-    await recargarEstado();
-    dom.inputDictado.value = "";
-    storage.escribirLS(storage.LS_KEYS.BORRADOR, "");
-    appState.fechaVista = hoyLocal();
-    renderAlumno();
-  }
-  appState.notaPendienteEnProceso = null;
-  mostrarToast(mensaje, "aviso", false);
+/** Calcula los cambios con los datos de este momento, siempre para el alumno de origen. */
+function calcularPlan(pend) {
+  return previsualizarLote(pend.acciones, {
+    estado: appState.estado,
+    alumnoActivoId: pend.origenId,
+    fechaHoy: pend.fechaHoy,
+    tablasCortas: pend.tablasCortas,
+    notaPendienteId: pend.notaId
+  });
 }
 
-async function procesarTodasLasPendientes() {
-  if (!appState.alumnoActivoId) {
+async function guardarComoPendienteSiHayAlumno({ origenId, notaId, texto, mensaje, fechaHoy }) {
+  if (origenId) {
+    // Si ya era una nota pendiente, sigue en su hoja tal como estaba
+    if (!notaId) {
+      await guardarNotaPendiente(origenId, texto, mensaje, appState.estado, storage, fechaHoy);
+      await recargarEstado();
+    }
+    vaciarBorradorUsado(origenId, texto);
+    if (origenId === appState.alumnoActivoId) {
+      if (!notaId) appState.fechaVista = fechaHoy;
+      renderAlumno();
+    }
+  }
+  const deOtro = origenId && origenId !== appState.alumnoActivoId;
+  mostrarToast(deOtro ? `${nombreAlumno(origenId)}: ${mensaje}` : mensaje, "aviso", false);
+}
+
+async function procesarPendientesDeHoy(origenId) {
+  if (!origenId) {
     mostrarToast("Abrí primero al alumno que tiene notas pendientes.", "aviso", false);
     return;
   }
-  const claseHoy = appState.estado.clases.find((c) => c.alumnoId === appState.alumnoActivoId && c.fecha === hoyLocal());
+  const claseHoy = appState.estado.clases.find((c) => c.alumnoId === origenId && c.fecha === hoyLocal());
   const primera = claseHoy?.notasPendientes?.[0];
   if (!primera) {
     mostrarToast("No hay notas pendientes en la hoja de hoy.", "ok", false);
     return;
   }
-  appState.notaPendienteEnProceso = { clase: claseHoy, notaId: primera.id };
-  dom.inputDictado.value = primera.texto;
-  await enviarDictado();
+  await procesarNotaPendiente(origenId, primera);
 }
 
-function mostrarPreview(plan) {
-  appState.planPendiente = plan;
-  dom.previewTitulo.textContent = plan.alumnoNombre
-    ? `Entendí esto para ${plan.alumnoNombre}:`
-    : "Entendí esto:";
+/** La nota queda en su hoja hasta que se confirma: recién ahí se borra, junto con lo que se guarda. */
+async function procesarNotaPendiente(origenId, nota) {
+  if (appState.procesandoIA || appState.esperandoDictado) return;
+  if (appState.planPendiente || dictado.grabando) {
+    mostrarToast("Primero terminá lo que tenés abierto abajo.", "aviso", false);
+    return;
+  }
+  const enBarra = leerBorrador(origenId).trim();
+  if (enBarra && enBarra !== nota.texto.trim()) {
+    mostrarToast("Hay un texto sin enviar en la barra. Envialo o borralo, y volvé a procesar la nota.", "aviso", false);
+    return;
+  }
+  escribirBorrador(origenId, nota.texto);
+  await enviarDictado({ origenId, notaId: nota.id });
+}
+
+function mostrarPreview(pend) {
+  appState.planPendiente = pend;
   limpiarNodo(dom.previewLista);
-  for (const linea of plan.resumenHumano) {
+  for (const linea of pend.plan.resumenHumano) {
     dom.previewLista.appendChild(el("li", null, linea));
   }
   dom.previewCard.classList.remove("oculto");
-  dom.btnPreviewConfirmar.focus();
+  pintarEstadoPreview();
+  // Sin foco si hay otro alumno abierto o el texto cambió: una tecla suelta no puede confirmar
+  if (pend.origenId === appState.alumnoActivoId && previewVigente()) dom.btnPreviewConfirmar.focus();
+}
+
+/** La vista previa vale mientras la barra siga teniendo el mismo texto que se consultó. */
+function previewVigente() {
+  const pend = appState.planPendiente;
+  return Boolean(pend) && leerBorrador(pend.origenId).trim() === pend.texto;
+}
+
+function pintarEstadoPreview() {
+  const pend = appState.planPendiente;
+  if (!pend) return;
+  const vigente = previewVigente();
+  const activo = nombreAlumno(appState.alumnoActivoId);
+  const aclaracion = activo && pend.origenId !== appState.alumnoActivoId ? ` (ahora tenés abierto a ${activo})` : "";
+  const para = pend.plan.alumnoNombre ? ` para ${pend.plan.alumnoNombre}` : "";
+  dom.previewTitulo.textContent = vigente
+    ? `Entendí esto${para}${aclaracion}:`
+    : "Cambiaste el texto. Tocá Enter para volver a consultar.";
+  dom.btnPreviewConfirmar.disabled = !vigente;
+  dom.previewCard.classList.toggle("desactualizada", !vigente);
 }
 
 function cerrarPreview() {
@@ -746,34 +851,41 @@ function cerrarPreview() {
 }
 
 async function confirmarPlanPendiente() {
-  if (!appState.planPendiente) return;
-  const plan = appState.planPendiente;
-  cerrarPreview();
+  const pend = appState.planPendiente;
+  if (!pend || appState.guardando || !previewVigente()) return;
+  appState.guardando = true;
 
-  const res = await aplicarPlan(plan, storage);
-
-  // Si veníamos de reintentar una nota pendiente, borrarla ahora que salió bien
-  if (appState.notaPendienteEnProceso) {
-    const { clase, notaId } = appState.notaPendienteEnProceso;
-    appState.notaPendienteEnProceso = null;
+  try {
+    // Los cambios se calculan de nuevo con lo que hay ahora: mientras la vista previa estaba abierta
+    // se pudo sacar una foto o tocar otra cosa, y eso no se puede pisar
     await recargarEstado();
-    const claseActualizada = appState.estado.clases.find((c) => c.id === clase.id);
-    if (claseActualizada) {
-      await eliminarNotaPendiente(claseActualizada, notaId, storage);
+    const prev = calcularPlan(pend);
+    if (!prev.ok) {
+      mostrarToast(`No se guardó nada: ${prev.error}`, "aviso", false);
+      return;
     }
-  }
+    if (prev.plan.resumenHumano.join("\n") !== pend.plan.resumenHumano.join("\n")) {
+      mostrarPreview({ ...pend, plan: prev.plan });
+      mostrarToast("Algo cambió mientras tanto. Revisá la lista y confirmá de nuevo.", "aviso", false);
+      return;
+    }
 
-  dom.inputDictado.value = "";
-  storage.escribirLS(storage.LS_KEYS.BORRADOR, "");
-
-  await recargarEstado();
-  if (res.navegacion?.tipo === "abrirAlumno") {
-    seleccionarAlumno(res.navegacion.alumnoId);
-  } else {
-    if (res.volverAHoy) appState.fechaVista = hoyLocal();
-    renderTodo();
+    const res = await aplicarPlan(prev.plan, storage);
+    cerrarPreview();
+    vaciarBorradorUsado(pend.origenId, pend.texto);
+    await recargarEstado();
+    if (res.navegacion) {
+      seleccionarAlumno(res.navegacion.alumnoId);
+    } else {
+      if (res.volverAHoy && pend.origenId === appState.alumnoActivoId) appState.fechaVista = hoyLocal();
+      renderTodo();
+    }
+    mostrarToast(res.resumenTira, "ok", res.huboCambios);
+  } catch (err) {
+    mostrarToast(`No se pudo guardar. No se perdió nada: tu texto sigue en la barra. (${err.message})`, "aviso", false);
+  } finally {
+    appState.guardando = false;
   }
-  mostrarToast(res.resumenTira, "ok", hayUndoDisponible());
 }
 
 // --- Toast y Chat ---
@@ -782,6 +894,13 @@ function mostrarToast(texto, tipo = "ok", conDeshacer = false) {
   dom.toastTira.className = `toast-tira ${tipo === "ok" ? "toast-ok" : "toast-aviso"}`;
   dom.btnDeshacer.classList.toggle("oculto", !conDeshacer);
   dom.toastTira.classList.remove("oculto");
+}
+
+/** Suma mensajes al panel y lo abre. Cada uno recuerda de qué alumno es. */
+function agregarAlChat(alumnoId, ...mensajes) {
+  appState.historialChat.push(...mensajes.map((m) => ({ ...m, alumnoId })));
+  appState.chatAbierto = true;
+  renderChat();
 }
 
 function renderChat() {
@@ -797,7 +916,8 @@ function renderChat() {
   } else {
     for (const m of appState.historialChat) {
       const cls = m.rol === "user" ? "chat-msg user" : m.rol === "duda" ? "chat-msg ai duda" : "chat-msg ai";
-      dom.chatMensajes.appendChild(el("div", { className: cls }, m.texto));
+      const deOtro = m.alumnoId && m.alumnoId !== appState.alumnoActivoId;
+      dom.chatMensajes.appendChild(el("div", { className: cls }, deOtro ? `${nombreAlumno(m.alumnoId)}: ${m.texto}` : m.texto));
     }
     dom.chatMensajes.scrollTop = dom.chatMensajes.scrollHeight;
   }
@@ -1020,24 +1140,29 @@ function abrirModalAjustes() {
     }
 
     const r = val.resumen;
-    const avisoViejo = r.esMasViejo
-      ? el("div", { className: "msg-estado-aviso" },
-          `Atención: este backup llega hasta el ${formatearFechaCorta(r.ultimaFechaBackup)}, pero tus datos actuales llegan al ${formatearFechaCorta(r.ultimaFechaActual)}.`
-        )
+    const avisos = [
+      r.esMasViejo && `Este backup llega hasta el ${formatearFechaCorta(r.ultimaFechaBackup)}, pero tus datos actuales llegan al ${formatearFechaCorta(r.ultimaFechaActual)}.`,
+      r.pierde.length > 0 && `Vas a quedar con menos que ahora (${r.pierde.join(", ")}).`
+    ].filter(Boolean);
+    const avisoPerdida = avisos.length > 0
+      ? el("div", { className: "msg-estado-aviso" }, `Atención: ${avisos.join(" ")}`)
       : null;
 
     const btnConfirmarRestaurar = el("button", {
       type: "button",
       className: "btn-confirmar",
       onClick: async () => {
+        btnConfirmarRestaurar.disabled = true;
         try {
-          await storage.restaurarBackupAtomico(val.backup);
+          const copiaPrevia = await storage.restaurarBackupAtomico(val.backup);
+          limpiarUndo();
+          cerrarPreview();
           await recargarEstado();
-          appState.alumnoActivoId = null;
+          cambiarAlumnoActivo(null);
           appState.panelAbierto = null;
           cerrarModal();
           renderTodo();
-          mostrarToast("Backup restaurado correctamente.", "ok", false);
+          mostrarToast(`Backup restaurado.${copiaPrevia ? ` Lo que tenías antes quedó en tus descargas: ${copiaPrevia}` : ""}`, "ok", false);
         } catch (err) {
           limpiarNodo(zonaRestaurar);
           zonaRestaurar.appendChild(el("div", { className: "msg-estado-err" }, `Error al restaurar (datos intactos): ${err.message}`));
@@ -1051,7 +1176,8 @@ function abrirModalAjustes() {
         el("div", { className: "rep-meta" },
           `Contiene ${r.conteos.alumnos} alumnos, ${r.conteos.clases} clases, ${r.conteos.marcas} marcas, ${r.conteos.canciones} canciones, ${r.conteos.pedidos} pedidos y ${r.conteos.fotos} fotos.`
         ),
-        avisoViejo,
+        avisoPerdida,
+        el("div", { className: "rep-meta" }, "Antes de reemplazar, se descarga una copia de lo que tenés ahora."),
         el("div", { className: "fila-inline" },
           btnConfirmarRestaurar,
           el("button", { type: "button", className: "btn-secundario", onClick: () => limpiarNodo(zonaRestaurar) }, "Cancelar")

@@ -8,6 +8,7 @@ import {
   etiquetaLegibleRef,
   nombreModuloConNumero,
   obtenerEstadoEfectivo,
+  obtenerEstadoHeredado,
   resolverAccionMetodo
 } from "./metodo-helper.js";
 import {
@@ -136,15 +137,32 @@ function clonar(obj) {
 }
 
 /**
+ * Compara dos registros por su contenido, sin importar el orden de los campos ni la hora de guardado.
+ */
+function mismoContenido(a, b) {
+  const ordenar = (v) => {
+    if (Array.isArray(v)) return v.map(ordenar);
+    if (!v || typeof v !== "object") return v;
+    return Object.fromEntries(Object.keys(v).sort().map((k) => [k, ordenar(v[k])]));
+  };
+  const texto = (registro) => JSON.stringify(ordenar({ ...registro, modificadoEn: "" }));
+  return texto(a) === texto(b);
+}
+
+/**
  * Valida y prepara un lote de acciones (todo o nada) SIN escribir todavía en la base.
  * Devuelve un `plan` con las operaciones exactas y un `resumenHumano` para la vista "Entendí esto → Confirmar".
+ *
+ * Todo va a `alumnoActivoId`, salvo que el mismo lote cree o abra a otro alumno (lo que sigue es de ese)
+ * o que una acción traiga su propio `alumnoId`. Con `notaPendienteId`, el plan también saca esa nota.
  */
 export function previsualizarLote(accionesCrudas, ctx) {
   const {
     estado,         // { alumnos, clases, marcas, canciones, pedidos }
     alumnoActivoId,
     fechaHoy = hoyLocal(),
-    tablasCortas = { alumnos: {}, items: {}, canciones: {}, pedidos: {} }
+    tablasCortas = { alumnos: {}, items: {}, canciones: {}, pedidos: {} },
+    notaPendienteId = null
   } = ctx;
 
   if (!Array.isArray(accionesCrudas) || accionesCrudas.length === 0) {
@@ -167,17 +185,16 @@ export function previsualizarLote(accionesCrudas, ctx) {
   };
 
   const ahora = ahoraLocalISO();
-  const resumenHumano = [];
+  const renglones = []; // { texto, alumnoId } de la vista previa
   let borradosDeClase = 0;
   let navegacion = null;
   let volverAHoy = false;
-  let alumnoMencionado = alumnoActivoId ? alumnosMap.get(alumnoActivoId) : null;
+  let alumnoDestinoId = alumnoActivoId; // Cambia si el lote crea o abre a otro alumno
+  const creadosEnLote = new Map(); // nombre o código que usó la IA -> id de un alumno creado en este lote
 
-  const resolverAlumnoId = (rawId) => {
-    if (!rawId) return alumnoActivoId;
-    if (tablasCortas.alumnos && tablasCortas.alumnos[rawId]) return tablasCortas.alumnos[rawId];
-    if (alumnosMap.has(rawId)) return rawId;
-    return null;
+  const resolverAlumno = (rawId) => {
+    const id = rawId ? tablasCortas.alumnos?.[rawId] || creadosEnLote.get(normalizarTexto(String(rawId))) || rawId : alumnoDestinoId;
+    return alumnosMap.get(id) || null;
   };
 
   const resolverCancionId = (rawId) => {
@@ -194,11 +211,11 @@ export function previsualizarLote(accionesCrudas, ctx) {
     return null;
   };
 
-  const resolverItem = (rawId) => {
+  const resolverItem = (rawId, alumnoId) => {
     if (!rawId) return null;
     const realId = (tablasCortas.items && tablasCortas.items[rawId]) || rawId;
     for (const cl of clasesMap.values()) {
-      if (cl.alumnoId !== alumnoActivoId) continue;
+      if (cl.alumnoId !== alumnoId) continue;
       const idx = (cl.items || []).findIndex((i) => i.id === realId);
       if (idx !== -1) return { clase: cl, idx, item: cl.items[idx] };
     }
@@ -265,14 +282,20 @@ export function previsualizarLote(accionesCrudas, ctx) {
       return { ok: false, error: `Acción desconocida o inválida: "${acc?.tipo}"` };
     }
 
+    // De quién es esta acción. Si nombra a un alumno que no existe, se frena todo el lote
+    const al = resolverAlumno(acc.alumnoId);
+    const aid = al ? al.id : null;
+    if (acc.alumnoId && !al && acc.tipo !== "crearAlumno") {
+      return { ok: false, error: `No encontré al alumno "${acc.alumnoId}".` };
+    }
+    const anotar = (texto, alumnoId = aid) => renglones.push({ texto, alumnoId });
+
     switch (acc.tipo) {
       case "abrirAlumno": {
-        const aid = resolverAlumnoId(acc.alumnoId);
-        if (!aid) return { ok: false, error: `Alumno inexistente para abrir: "${acc.alumnoId}"` };
-        const al = alumnosMap.get(aid);
+        if (!al) return { ok: false, error: "No entendí a qué alumno abrir." };
         navegacion = { tipo: "abrirAlumno", alumnoId: aid };
-        alumnoMencionado = al;
-        resumenHumano.push(`Abrir a ${al.nombre}`);
+        alumnoDestinoId = aid;
+        anotar(`Abrir a ${al.nombre}`);
         break;
       }
 
@@ -311,53 +334,47 @@ export function previsualizarLote(accionesCrudas, ctx) {
         alumnosMap.set(nuevo.id, nuevo);
         tocados.alumnos.set(nuevo.id, { op: "put", value: nuevo });
         navegacion = { tipo: "abrirAlumno", alumnoId: nuevo.id };
-        alumnoMencionado = nuevo;
-        resumenHumano.push(`Crear alumno: ${nombre} (${nombreDiaPorId(dia)})`);
+        alumnoDestinoId = nuevo.id;
+        for (const alias of [nombre, acc.alumnoId]) if (alias) creadosEnLote.set(normalizarTexto(String(alias)), nuevo.id);
+        anotar(`Crear alumno: ${nombre} (${nombreDiaPorId(dia)})`, nuevo.id);
         break;
       }
 
       case "moverAlumno": {
-        const aid = resolverAlumnoId(acc.alumnoId);
-        if (!aid) return { ok: false, error: `Alumno inexistente: "${acc.alumnoId}"` };
+        if (!al) return { ok: false, error: "Abrí un alumno para cambiarlo de día." };
         if (!DIAS_VALIDOS.includes(acc.dia)) return { ok: false, error: `Día inválido: "${acc.dia}"` };
-        const al = alumnosMap.get(aid);
         al.dia = acc.dia;
         al.modificadoEn = ahora;
         tocados.alumnos.set(al.id, { op: "put", value: al });
-        alumnoMencionado = al;
-        resumenHumano.push(`Pasar a ${al.nombre} a ${nombreDiaPorId(acc.dia)}`);
+        anotar(`Pasar a ${al.nombre} a ${nombreDiaPorId(acc.dia)}`);
         break;
       }
 
       case "archivarAlumno":
       case "reactivarAlumno": {
-        const aid = resolverAlumnoId(acc.alumnoId);
-        if (!aid) return { ok: false, error: `Alumno inexistente: "${acc.alumnoId}"` };
-        const al = alumnosMap.get(aid);
+        if (!al) return { ok: false, error: "Abrí un alumno para archivarlo o reactivarlo." };
         al.estado = acc.tipo === "archivarAlumno" ? "archivado" : "activo";
         al.modificadoEn = ahora;
         tocados.alumnos.set(al.id, { op: "put", value: al });
-        alumnoMencionado = al;
-        resumenHumano.push(acc.tipo === "archivarAlumno" ? `Archivar a ${al.nombre}` : `Reactivar a ${al.nombre}`);
+        anotar(acc.tipo === "archivarAlumno" ? `Archivar a ${al.nombre}` : `Reactivar a ${al.nombre}`);
         break;
       }
 
       case "agregarCancion": {
         const resSong = asegurarCancion(null, acc.tituloCancion || acc.texto, acc.artistaCancion || "");
         if (!resSong.ok) return resSong;
-        resumenHumano.push(
+        anotar(
           resSong.nuevaEnCatalogo
             ? `Sumar canción al catálogo: ${resSong.cancion.titulo}${resSong.cancion.artista ? ` (${resSong.cancion.artista})` : ""}`
-            : `La canción "${resSong.cancion.titulo}" ya estaba en el catálogo`
+            : `La canción "${resSong.cancion.titulo}" ya estaba en el catálogo`,
+          null
         );
         break;
       }
 
       case "agregarPedido": {
-        const aid = resolverAlumnoId(acc.alumnoId);
         const titulo = String(acc.tituloCancion || acc.texto || "").trim();
         if (!titulo) return { ok: false, error: "Falta el título del pedido de canción." };
-        const al = aid ? alumnosMap.get(aid) : null;
         const pedido = {
           id: generarId(),
           cancion: titulo,
@@ -369,7 +386,7 @@ export function previsualizarLote(accionesCrudas, ctx) {
         };
         pedidosMap.set(pedido.id, pedido);
         tocados.pedidos.set(pedido.id, { op: "put", value: pedido });
-        resumenHumano.push(`Pedido a sacar: "${titulo}"${al ? ` (${al.nombre})` : ""}`);
+        anotar(`Pedido a sacar: "${titulo}"${al ? ` (${al.nombre})` : ""}`);
         break;
       }
 
@@ -377,19 +394,19 @@ export function previsualizarLote(accionesCrudas, ctx) {
         let pid = resolverPedidoId(acc.pedidoId);
         if (!pid && (acc.tituloCancion || acc.texto)) {
           const norm = normalizarTexto(acc.tituloCancion || acc.texto);
-          const match = [...pedidosMap.values()].find((p) => p.cancionNorm === norm && (!alumnoActivoId || p.alumnoId === alumnoActivoId));
+          const match = [...pedidosMap.values()].find((p) => p.cancionNorm === norm && (!aid || p.alumnoId === aid));
           if (match) pid = match.id;
         }
         if (!pid) return { ok: false, error: "No encontré ese pedido para quitar." };
         const ped = pedidosMap.get(pid);
         pedidosMap.delete(pid);
         tocados.pedidos.set(pid, { op: "delete", key: pid });
-        resumenHumano.push(`Quitar pedido: "${ped.cancion}"`);
+        anotar(`Quitar pedido: "${ped.cancion}"`, ped.alumnoId);
         break;
       }
 
       case "agregarItem": {
-        if (!alumnoActivoId || !alumnosMap.has(alumnoActivoId)) {
+        if (!al) {
           return { ok: false, error: "Primero abrí un alumno para anotar en su clase." };
         }
         if (!BLOQUES_CLASE_VALIDOS.includes(acc.bloque)) {
@@ -398,7 +415,6 @@ export function previsualizarLote(accionesCrudas, ctx) {
         const fCheck = validarFechaNoFutura(acc.fecha);
         if (!fCheck.ok) return fCheck;
         const fecha = fCheck.fecha;
-        const al = alumnosMap.get(alumnoActivoId);
         const clase = obtenerOCrearClase(al.id, fecha);
         const clasesDelAlumno = [...clasesMap.values()].filter((c) => c.alumnoId === al.id);
 
@@ -433,7 +449,7 @@ export function previsualizarLote(accionesCrudas, ctx) {
             }
           }
 
-          resumenHumano.push(
+          anotar(
             `${esNueva ? "Canción NUEVA" : "Repertorio"}: ${song.titulo}${song.artista ? ` (${song.artista})` : ""}${resSong.nuevaEnCatalogo ? " · sumada al catálogo" : ""}${bajoPedido ? " · pedido cumplido" : ""}`
           );
         } else {
@@ -450,15 +466,15 @@ export function previsualizarLote(accionesCrudas, ctx) {
           clase.modificadoEn = ahora;
           tocados.clases.set(clase.id, { op: "put", value: clase });
           const etiquetasBloque = { actividades: "Actividad", ritmos: "Ritmos", breaks: "Breaks", tecnica: "Técnica" };
-          resumenHumano.push(`${etiquetasBloque[acc.bloque]}: ${texto}${item.nuevo ? " [NUEVO]" : ""}`);
+          anotar(`${etiquetasBloque[acc.bloque]}: ${texto}${item.nuevo ? " [NUEVO]" : ""}`);
         }
         if (fecha === fechaHoy) volverAHoy = true;
         break;
       }
 
       case "editarItem": {
-        if (!alumnoActivoId) return { ok: false, error: "No hay un alumno abierto." };
-        const found = resolverItem(acc.itemId);
+        if (!al) return { ok: false, error: "No hay un alumno abierto." };
+        const found = resolverItem(acc.itemId, aid);
         if (!found) return { ok: false, error: `No encontré el ítem "${acc.itemId}" para editar.` };
         const { clase, item } = found;
         if (acc.texto && String(acc.texto).trim()) item.texto = String(acc.texto).trim();
@@ -477,38 +493,38 @@ export function previsualizarLote(accionesCrudas, ctx) {
         }
         clase.modificadoEn = ahora;
         tocados.clases.set(clase.id, { op: "put", value: clase });
-        resumenHumano.push(`Corregir ítem → "${item.texto}"`);
+        anotar(`Corregir ítem → "${item.texto}"`);
         break;
       }
 
       case "borrarItem": {
-        if (!alumnoActivoId) return { ok: false, error: "No hay un alumno abierto." };
-        const found = resolverItem(acc.itemId);
+        if (!al) return { ok: false, error: "No hay un alumno abierto." };
+        const found = resolverItem(acc.itemId, aid);
         if (!found) return { ok: false, error: `No encontré el ítem "${acc.itemId}" para borrar.` };
         const { clase, idx, item } = found;
         clase.items.splice(idx, 1);
         clase.modificadoEn = ahora;
         tocados.clases.set(clase.id, { op: "put", value: clase });
-        resumenHumano.push(`Borrar ítem: "${item.texto}"`);
+        anotar(`Borrar ítem: "${item.texto}"`);
         break;
       }
 
       case "fijarProximaClase": {
-        if (!alumnoActivoId) return { ok: false, error: "Abrí un alumno antes de fijar próxima clase." };
+        if (!al) return { ok: false, error: "Abrí un alumno antes de fijar próxima clase." };
         const fCheck = validarFechaNoFutura(acc.fecha);
         if (!fCheck.ok) return fCheck;
         const texto = String(acc.texto || "").trim();
-        const clase = obtenerOCrearClase(alumnoActivoId, fCheck.fecha);
+        const clase = obtenerOCrearClase(aid, fCheck.fecha);
         clase.proximaClase = texto;
         clase.modificadoEn = ahora;
         tocados.clases.set(clase.id, { op: "put", value: clase });
-        resumenHumano.push(`Próxima clase: "${texto}"`);
+        anotar(`Próxima clase: "${texto}"`);
         if (fCheck.fecha === fechaHoy) volverAHoy = true;
         break;
       }
 
       case "marcarMetodo": {
-        if (!alumnoActivoId || !alumnosMap.has(alumnoActivoId)) {
+        if (!al) {
           return { ok: false, error: "Abrí un alumno antes de marcar el Método." };
         }
         const fCheck = validarFechaNoFutura(acc.fecha);
@@ -518,11 +534,11 @@ export function previsualizarLote(accionesCrudas, ctx) {
         const res = resolverAccionMetodo(acc);
         if (!res.ok) return res;
 
-        const marcasAlumnoPrev = marcasDeAlumnoMap(alumnoActivoId);
+        const marcasAlumnoPrev = marcasDeAlumnoMap(aid);
 
         // Regla 1 de Claude §5.2: al marcar un módulo o grupo entero, limpiar primero marcas sueltas internas
         for (const refLimpiar of res.limpiarRefs) {
-          const key = `${alumnoActivoId}::${refLimpiar}`;
+          const key = `${aid}::${refLimpiar}`;
           if (marcasMapGlobal.has(key)) {
             marcasMapGlobal.delete(key);
             tocados.marcas.set(key, { op: "delete", key });
@@ -534,15 +550,15 @@ export function previsualizarLote(accionesCrudas, ctx) {
         let clase = null;
 
         for (const m of res.marcas) {
-          const key = `${alumnoActivoId}::${m.ref}`;
+          const key = `${aid}::${m.ref}`;
           const estadoPrevio = m.ref.startsWith("modulo-")
             ? (marcasAlumnoPrev.get(m.ref)?.estado || "nada")
             : obtenerEstadoEfectivo(m.ref, marcasAlumnoPrev).estado;
 
-          // Guardar o borrar marca en `marcas`
-          // Nota: `nada` se guarda SOLO cuando es una excepción dentro de un módulo/grupo entero
-          const esExcepcion = res.limpiarRefs.length > 0 && m.ref !== res.marcas[0].ref;
-          if (m.estado === "nada" && !esExcepcion) {
+          // "Sin ver" se guarda SOLO si hay algo que tapar: una frase o un módulo entero ya marcado.
+          // Si no hay nada que heredar, alcanza con borrar la marca.
+          const heredado = obtenerEstadoHeredado(m.ref, marcasDeAlumnoMap(aid)).estado;
+          if (m.estado === "nada" && heredado === "nada") {
             if (marcasMapGlobal.has(key)) {
               marcasMapGlobal.delete(key);
               tocados.marcas.set(key, { op: "delete", key });
@@ -550,7 +566,7 @@ export function previsualizarLote(accionesCrudas, ctx) {
           } else {
             const rec = {
               key,
-              alumnoId: alumnoActivoId,
+              alumnoId: aid,
               ref: m.ref,
               estado: m.estado,
               nota: m.nota || "",
@@ -564,10 +580,10 @@ export function previsualizarLote(accionesCrudas, ctx) {
           const etiqueta = etiquetaLegibleRef(m.ref);
           const estadoTxt = m.estado === "bien" ? "Sale bien" : m.estado === "proceso" ? "En proceso" : "Sin ver";
           const notaTxt = m.nota ? ` (${m.nota})` : "";
-          resumenHumano.push(`${etiqueta} → ${estadoTxt}${notaTxt}`);
+          anotar(`${etiqueta} → ${estadoTxt}${notaTxt}`);
 
           if (registrarEnClase && m.estado !== "nada") {
-            if (!clase) clase = obtenerOCrearClase(alumnoActivoId, fecha);
+            if (!clase) clase = obtenerOCrearClase(aid, fecha);
             // Evitar duplicar si ya está el mismo ref en esta clase hoy
             const existente = (clase.items || []).find((i) => i.ref === m.ref);
             if (existente) {
@@ -594,7 +610,7 @@ export function previsualizarLote(accionesCrudas, ctx) {
       }
 
       case "marcarExtra": {
-        if (!alumnoActivoId || !alumnosMap.has(alumnoActivoId)) {
+        if (!al) {
           return { ok: false, error: "Abrí un alumno antes de agregar un extra." };
         }
         const fCheck = validarFechaNoFutura(acc.fecha);
@@ -609,21 +625,21 @@ export function previsualizarLote(accionesCrudas, ctx) {
         const norm = normalizarTexto(titulo);
         let existente = null;
         for (const m of marcasMapGlobal.values()) {
-          if (m.alumnoId === alumnoActivoId && m.ref.startsWith("extra-") && normalizarTexto(m.titulo || "") === norm) {
+          if (m.alumnoId === aid && m.ref.startsWith("extra-") && normalizarTexto(m.titulo || "") === norm) {
             existente = m;
             break;
           }
         }
 
         const ref = existente ? existente.ref : `extra-${generarId().slice(0, 8)}`;
-        const key = `${alumnoActivoId}::${ref}`;
+        const key = `${aid}::${ref}`;
         if (estadoMarca === "nada") {
           marcasMapGlobal.delete(key);
           tocados.marcas.set(key, { op: "delete", key });
         } else {
           const rec = {
             key,
-            alumnoId: alumnoActivoId,
+            alumnoId: aid,
             ref,
             titulo: existente ? existente.titulo : titulo,
             estado: estadoMarca,
@@ -636,10 +652,10 @@ export function previsualizarLote(accionesCrudas, ctx) {
         }
 
         const estadoTxt = estadoMarca === "bien" ? "Sale bien" : estadoMarca === "proceso" ? "En proceso" : "Eliminado";
-        resumenHumano.push(`Extra · ${titulo} → ${estadoTxt}${nota ? ` (${nota})` : ""}`);
+        anotar(`Extra · ${titulo} → ${estadoTxt}${nota ? ` (${nota})` : ""}`);
 
         if (acc.registrarEnClase !== false && estadoMarca !== "nada") {
-          const clase = obtenerOCrearClase(alumnoActivoId, fecha);
+          const clase = obtenerOCrearClase(aid, fecha);
           clase.items.push({
             id: generarId(),
             bloque: BLOQUES_CLASE_VALIDOS.includes(acc.bloque) ? acc.bloque : "ritmos",
@@ -657,20 +673,19 @@ export function previsualizarLote(accionesCrudas, ctx) {
       }
 
       case "actualizarFicha": {
-        if (!alumnoActivoId || !alumnosMap.has(alumnoActivoId)) {
+        if (!al) {
           return { ok: false, error: "Abrí un alumno antes de actualizar su ficha." };
         }
-        const al = alumnosMap.get(alumnoActivoId);
         if (!al.ficha) al.ficha = {};
         const campo = acc.campo;
         const val = acc.valor;
         if (campo === "duracion") {
           al.ficha.duracion = Number(val) === 30 ? 30 : 60;
-          resumenHumano.push(`Ficha: duración ${al.ficha.duracion} min`);
+          anotar(`Ficha: duración ${al.ficha.duracion} min`);
         } else if (campo === "bateriaEnCasa") {
           const norm = normalizarTexto(String(val));
           al.ficha.bateriaEnCasa = ["si", "true", "tiene", "1"].includes(norm);
-          resumenHumano.push(`Ficha: ${al.ficha.bateriaEnCasa ? "tiene batería en casa" : "sin batería en casa"}`);
+          anotar(`Ficha: ${al.ficha.bateriaEnCasa ? "tiene batería en casa" : "sin batería en casa"}`);
         } else if (campo === "repertorioPrevio") {
           if (!Array.isArray(al.ficha.repertorioPrevio)) al.ficha.repertorioPrevio = [];
           const resSong = asegurarCancion(null, String(val || ""), "");
@@ -678,16 +693,16 @@ export function previsualizarLote(accionesCrudas, ctx) {
           if (!al.ficha.repertorioPrevio.includes(resSong.cancion.id)) {
             al.ficha.repertorioPrevio.push(resSong.cancion.id);
           }
-          resumenHumano.push(`Repertorio previo: ${resSong.cancion.titulo}`);
+          anotar(`Repertorio previo: ${resSong.cancion.titulo}`);
         } else if (campo === "datoCurioso") {
           if (!Array.isArray(al.ficha.datosCuriosos)) al.ficha.datosCuriosos = [];
           const txt = String(val || "").trim();
           if (!txt) return { ok: false, error: "Falta el texto del dato curioso." };
           al.ficha.datosCuriosos.push({ id: generarId(), fecha: fechaHoy, texto: txt });
-          resumenHumano.push(`Dato curioso: "${txt}"`);
+          anotar(`Dato curioso: "${txt}"`);
         } else if (["nacimiento", "cumpleanos", "nivelInicial", "historia"].includes(campo)) {
           al.ficha[campo] = String(val || "").trim();
-          resumenHumano.push(`Ficha (${campo}): ${al.ficha[campo]}`);
+          anotar(`Ficha (${campo}): ${al.ficha[campo]}`);
         } else {
           return { ok: false, error: `Campo de ficha desconocido: "${campo}"` };
         }
@@ -697,13 +712,13 @@ export function previsualizarLote(accionesCrudas, ctx) {
       }
 
       case "cambiarFecha": {
-        if (!alumnoActivoId) return { ok: false, error: "Abrí un alumno primero." };
+        if (!al) return { ok: false, error: "Abrí un alumno primero." };
         const fCheck = validarFechaNoFutura(acc.fecha);
         if (!fCheck.ok) return fCheck;
-        const claseHoy = [...clasesMap.values()].find((c) => c.alumnoId === alumnoActivoId && c.fecha === fechaHoy);
+        const claseHoy = [...clasesMap.values()].find((c) => c.alumnoId === aid && c.fecha === fechaHoy);
         if (!claseHoy) return { ok: false, error: "No hay una clase cargada hoy para mover de fecha." };
         if (fCheck.fecha === fechaHoy) break;
-        const destino = [...clasesMap.values()].find((c) => c.alumnoId === alumnoActivoId && c.fecha === fCheck.fecha);
+        const destino = [...clasesMap.values()].find((c) => c.alumnoId === aid && c.fecha === fCheck.fecha);
         if (destino) {
           destino.items.push(...(claseHoy.items || []));
           if (claseHoy.proximaClase) destino.proximaClase = claseHoy.proximaClase;
@@ -716,25 +731,35 @@ export function previsualizarLote(accionesCrudas, ctx) {
           claseHoy.modificadoEn = ahora;
           tocados.clases.set(claseHoy.id, { op: "put", value: claseHoy });
         }
-        resumenHumano.push(`Mover clase de hoy al ${formatearFechaCorta(fCheck.fecha)}`);
+        anotar(`Mover clase de hoy al ${formatearFechaCorta(fCheck.fecha)}`);
         break;
       }
 
       case "borrarClase": {
-        if (!alumnoActivoId) return { ok: false, error: "Abrí un alumno primero." };
+        if (!al) return { ok: false, error: "Abrí un alumno primero." };
         borradosDeClase++;
         if (borradosDeClase > 1) {
           return { ok: false, error: "Por seguridad solo se puede borrar una clase por lote." };
         }
         const fCheck = validarFechaNoFutura(acc.fecha);
         if (!fCheck.ok) return fCheck;
-        const objetivo = [...clasesMap.values()].find((c) => c.alumnoId === alumnoActivoId && c.fecha === fCheck.fecha);
+        const objetivo = [...clasesMap.values()].find((c) => c.alumnoId === aid && c.fecha === fCheck.fecha);
         if (!objetivo) return { ok: false, error: `No hay clase registrada el ${formatearFechaCorta(fCheck.fecha)}.` };
         clasesMap.delete(objetivo.id);
         tocados.clases.set(objetivo.id, { op: "delete", key: objetivo.id });
-        resumenHumano.push(`Borrar clase del ${formatearFechaCorta(fCheck.fecha)}`);
+        anotar(`Borrar clase del ${formatearFechaCorta(fCheck.fecha)}`);
         break;
       }
+    }
+  }
+
+  // La nota pendiente que se está procesando se va junto con lo que se guarda, nunca antes
+  if (notaPendienteId) {
+    for (const cl of clasesMap.values()) {
+      if (!(cl.notasPendientes || []).some((n) => n.id === notaPendienteId)) continue;
+      cl.notasPendientes = cl.notasPendientes.filter((n) => n.id !== notaPendienteId);
+      cl.modificadoEn = ahora;
+      tocados.clases.set(cl.id, { op: "put", value: cl });
     }
   }
 
@@ -753,8 +778,10 @@ export function previsualizarLote(accionesCrudas, ctx) {
   for (const [storeName, mapCambios] of Object.entries(tocados)) {
     const origMap = originales[storeName];
     for (const [key, cambio] of mapCambios.entries()) {
-      ops.push({ store: storeName, ...cambio });
       const previo = origMap.get(key);
+      // Lo que queda igual que antes no se escribe ni cuenta para Deshacer
+      if (cambio.op === "put" ? previo && mismoContenido(previo, cambio.value) : !previo) continue;
+      ops.push({ store: storeName, ...cambio });
       if (previo) {
         undoOps.push({ store: storeName, op: "put", value: clonar(previo) });
       } else {
@@ -763,13 +790,21 @@ export function previsualizarLote(accionesCrudas, ctx) {
     }
   }
 
+  // Con un solo alumno, su nombre va en el título. Con varios, cada renglón dice de quién es
+  const nombreDe = (id) => alumnosMap.get(id)?.nombre || "";
+  const alumnosDelLote = [...new Set(renglones.map((r) => r.alumnoId).filter(nombreDe))];
+  const variosAlumnos = alumnosDelLote.length > 1;
+  const resumenHumano = renglones.map((r) =>
+    variosAlumnos && nombreDe(r.alumnoId) ? `${nombreDe(r.alumnoId)} · ${r.texto}` : r.texto
+  );
+
   return {
     ok: true,
     plan: {
       ops,
       undoOps,
       resumenHumano,
-      alumnoNombre: alumnoMencionado ? alumnoMencionado.nombre : "",
+      alumnoNombre: alumnosDelLote.length === 1 ? nombreDe(alumnosDelLote[0]) : "",
       navegacion,
       volverAHoy
     }
@@ -781,23 +816,18 @@ export function previsualizarLote(accionesCrudas, ctx) {
  */
 export async function aplicarPlan(plan, storageAdapter) {
   if (!plan) return null;
-  if (plan.ops.length > 0) {
-    await storageAdapter.aplicarCambiosAtomicos(plan.ops);
-    const resumen = plan.alumnoNombre
-      ? `Guardado en ${plan.alumnoNombre} · ${plan.resumenHumano.slice(0, 3).join(" · ")}${plan.resumenHumano.length > 3 ? ` (+${plan.resumenHumano.length - 3})` : ""}`
-      : plan.resumenHumano.join(" · ");
-
-    ultimoUndo = {
-      undoOps: plan.undoOps,
-      resumen
-    };
-    return { resumenTira: resumen, navegacion: plan.navegacion, volverAHoy: plan.volverAHoy };
+  const huboCambios = plan.ops.length > 0;
+  const base = { navegacion: plan.navegacion, volverAHoy: plan.volverAHoy, huboCambios };
+  if (!huboCambios) {
+    const texto = plan.resumenHumano.join(" · ");
+    return { ...base, resumenTira: plan.navegacion ? texto : `Sin cambios · ${texto}` };
   }
-  return {
-    resumenTira: plan.resumenHumano.join(" · "),
-    navegacion: plan.navegacion,
-    volverAHoy: plan.volverAHoy
-  };
+
+  await storageAdapter.aplicarCambiosAtomicos(plan.ops);
+  const resto = plan.resumenHumano.length - 3;
+  const resumen = `${plan.alumnoNombre ? `Guardado en ${plan.alumnoNombre}` : "Guardado"} · ${plan.resumenHumano.slice(0, 3).join(" · ")}${resto > 0 ? ` (+${resto})` : ""}`;
+  ultimoUndo = { undoOps: plan.undoOps, resumen };
+  return { ...base, resumenTira: resumen };
 }
 
 /**
@@ -827,6 +857,7 @@ export async function guardarNotaPendiente(alumnoId, textoLiteral, motivo, estad
   });
   clase.modificadoEn = ahora;
   await storageAdapter.aplicarCambiosAtomicos([{ store: "clases", op: "put", value: clase }]);
+  limpiarUndo();
   return clase;
 }
 
@@ -835,12 +866,14 @@ export async function eliminarNotaPendiente(clase, notaId, storageAdapter) {
   copia.notasPendientes = (copia.notasPendientes || []).filter((n) => n.id !== notaId);
   copia.modificadoEn = ahoraLocalISO();
   await storageAdapter.aplicarCambiosAtomicos([{ store: "clases", op: "put", value: copia }]);
+  limpiarUndo();
   return copia;
 }
 
 /**
  * Helpers directos para acciones manuales (tocar casilleros del Mapa, editar Ficha, reordenar, fotos).
- * Todos pasan por la misma persistencia atómica.
+ * Todos pasan por la misma persistencia atómica. Los que no se pueden deshacer descartan el Deshacer
+ * anterior: devolver un registro a como estaba antes pisaría también este cambio.
  */
 export async function guardarMarcaDirecta(alumnoId, ref, estadoMarca, nota, extraTitulo, estado, storageAdapter, fechaHoy = hoyLocal()) {
   const key = `${alumnoId}::${ref}`;
@@ -852,8 +885,7 @@ export async function guardarMarcaDirecta(alumnoId, ref, estadoMarca, nota, extr
   if (estadoMarca === "nada" && !ref.startsWith("modulo-")) {
     // Si está dentro de un módulo/grupo marcado entero, guardamos excepción `nada`
     const marcasAlumno = new Map(estado.marcas.filter((m) => m.alumnoId === alumnoId).map((m) => [m.ref, m]));
-    marcasAlumno.delete(ref);
-    const heredado = !ref.startsWith("extra-") && obtenerEstadoEfectivo(ref, marcasAlumno).estado !== "nada";
+    const heredado = obtenerEstadoHeredado(ref, marcasAlumno).estado !== "nada";
     if (heredado) {
       ops.push({
         store: "marcas",
@@ -874,9 +906,14 @@ export async function guardarMarcaDirecta(alumnoId, ref, estadoMarca, nota, extr
   if (prev) undoOps.push({ store: "marcas", op: "put", value: clonar(prev) });
   else undoOps.push({ store: "marcas", op: "delete", key });
 
+  const [cambio] = ops;
+  const quedaIgual = cambio.op === "put" ? prev && mismoContenido(prev, cambio.value) : !prev;
+  if (quedaIgual) return false;
+
   await storageAdapter.aplicarCambiosAtomicos(ops);
   const label = ref.startsWith("extra-") ? (extraTitulo || prev?.titulo || "Extra") : etiquetaLegibleRef(ref);
   ultimoUndo = { undoOps, resumen: `Marca actualizada: ${label}` };
+  return true;
 }
 
 export async function reordenarAlumnosEnDia(idsOrdenados, estado, storageAdapter) {
@@ -888,7 +925,9 @@ export async function reordenarAlumnosEnDia(idsOrdenados, estado, storageAdapter
       ops.push({ store: "alumnos", op: "put", value: { ...clonar(al), orden: idx, modificadoEn: ahora } });
     }
   });
-  if (ops.length > 0) await storageAdapter.aplicarCambiosAtomicos(ops);
+  if (ops.length === 0) return;
+  await storageAdapter.aplicarCambiosAtomicos(ops);
+  limpiarUndo();
 }
 
 export async function agregarFotoAClase(alumnoId, fecha, blob, tipo, estado, storageAdapter) {
@@ -904,6 +943,7 @@ export async function agregarFotoAClase(alumnoId, fecha, blob, tipo, estado, sto
     { store: "fotos", op: "put", value: { id: fotoId, claseId: clase.id, blob, tipo, creadoEn: ahora } },
     { store: "clases", op: "put", value: clase }
   ]);
+  limpiarUndo();
   return { clase, fotoId };
 }
 
@@ -915,6 +955,7 @@ export async function borrarFotoDeClase(clase, fotoId, storageAdapter) {
     { store: "fotos", op: "delete", key: fotoId },
     { store: "clases", op: "put", value: copia }
   ]);
+  limpiarUndo();
   return copia;
 }
 
