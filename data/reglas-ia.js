@@ -1,7 +1,7 @@
 // Configuración de IA, modelo vigente, esquema de respuesta y diccionario de dictado.
 // Si Google cambia el nombre del modelo gratuito en el futuro, solo se cambia GEMINI_MODEL aquí.
 
-export const GEMINI_MODEL = "gemini-2.5-flash-lite";
+export const GEMINI_MODEL = "gemini-3.5-flash-lite";
 export const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 
 export const ACCIONES_VALIDAS = [
