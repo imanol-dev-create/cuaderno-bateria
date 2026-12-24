@@ -33,7 +33,8 @@ test("los totales van contados y sin archivados", () => {
     "Alumnos: 2 (1 fijos y 1 esporádicos)", "Jueves: 1 (Juana)", "Lunes: 0", "Esporádicos: 1 (Lucas)",
     "Tienen batería: 1 (Juana (jueves))", "Falta anotar si tienen batería: 1 (Lucas (esporádico))",
     "Clase de media hora (30 minutos): 1 (Juana (jueves))", "Falta anotar la duración de la clase: 1 (Lucas (esporádico))",
-    "Etapa 13 · Shuffle: 1 (Juana (jueves))", "Archivados: 1 (Ana (lunes))",
+    "Etapa 13 · Shuffle: 1 (Juana (jueves))",
+    "Con datos sin anotar: 2 (Juana (jueves) falta nivel con que llegó, Lucas (esporádico) falta primera clase, duración, batería, cumpleaños y nivel con que llegó)", "Archivados: 1 (Ana (lunes))",
     "Flaca: 2 (Juana (jueves), Lucas (esporádico))", "ALUMNO ABIERTO: Juana (jueves)"
   ]) assert.ok(texto.split("\n").includes(linea), linea);
 });

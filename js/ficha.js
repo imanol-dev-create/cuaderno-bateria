@@ -40,9 +40,9 @@ export const NIVELES = ["", "Recién empieza", "Hay que reforzar", "Sale bien", 
 export const DATOS = [
   { id: "primeraClase", nombre: "Primera clase", ejemplo: "marzo 2024" },
   { id: "duracion", nombre: "Duración", ejemplo: "1 hora" },
-  { id: "bateria", nombre: "Batería en casa" },
+  { id: "bateria", nombre: "Batería en casa", corto: "batería" },
   { id: "cumpleanos", nombre: "Cumpleaños", ejemplo: "14 de marzo" },
-  { id: "nivelInicial", nombre: "Con qué nivel llegó", ejemplo: "Desde cero" }
+  { id: "nivelInicial", nombre: "Con qué nivel llegó", corto: "nivel con que llegó", ejemplo: "Desde cero" }
 ];
 
 const TEXTO_ESTADO = { bien: "Visto", proceso: "Todavía no sale", nada: "Sin ver" };
@@ -72,6 +72,11 @@ export function crearAlumno(nombre, dia, alumnos) {
 
 export function datosQueFaltan(alumno) {
   return DATOS.filter((d) => !alumno.datos[d.id]);
+}
+
+/** "duración y cumpleaños", o vacío si está todo. */
+export function nombrarLoQueFalta(alumno) {
+  return enumerar(datosQueFaltan(alumno).map((d) => d.corto || d.nombre.toLowerCase()));
 }
 
 export function marcasDeAlumno(marcas, alumnoId) {

@@ -1,6 +1,6 @@
 // La ficha de un alumno (columnas) y cada bloque en grande, donde también se puede corregir a mano.
 
-import { BLOQUES, datosQueFaltan, detalleCancion, identificarCancion, marcasDeAlumno, NIVELES } from "./ficha.js";
+import { BLOQUES, datosQueFaltan, detalleCancion, identificarCancion, marcasDeAlumno, NIVELES, nombrarLoQueFalta } from "./ficha.js";
 import { bloqueDeModulo, modulosById, obtenerEstadoEfectivo, urlMetodoParaRef, vistoDelModulo } from "./metodo-helper.js";
 import { logo } from "./ui-alumnos.js";
 import { boton, el, enumerar, formatearFecha, nombreDiaPorId, normalizarFecha } from "./utils.js";
@@ -36,6 +36,7 @@ export function vistaFicha(app) {
   const a = app.alumno();
   editando = null;
   sumandoModulo = false;
+  const faltan = datosQueFaltan(a).length;
   const paneles = BLOQUES.map(({ id }) => (id === "repertorio" ? panelRepertorio(a) : panelMetodo(app, a, id)));
   const [repertorio, ritmos, breaks, estilos, tecnica] = paneles;
   const apilados = [breaks, estilos].filter(Boolean);
@@ -53,7 +54,7 @@ export function vistaFicha(app) {
       el("div", { className: "ficha__datos" },
         chipsDeDatos(a).map((t) => el("span", { className: "chip" }, t)),
         el("a", { className: "boton", href: `#/${a.id}/datos` }, "Datos",
-          datosQueFaltan(a).length > 0 && el("span", { className: "pastilla" }, `faltan ${datosQueFaltan(a).length}`)))),
+          faltan > 0 && el("span", { className: "pastilla" }, `${faltan === 1 ? "falta" : "faltan"}: ${nombrarLoQueFalta(a)}`)))),
     columnas.length > 0 ? el("div", { className: "columnas" }, columnas) : fichaVacia(a));
 }
 

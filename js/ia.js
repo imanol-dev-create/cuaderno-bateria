@@ -7,7 +7,7 @@ import { CATALOGO_SEMILLA } from "../data/catalogo-canciones.js";
 import {
   GEMINI_API_BASE, GEMINI_MODEL, GEMINI_RESPONSE_SCHEMA, construirPromptPreguntas, construirSystemPrompt
 } from "../data/reglas-ia.js";
-import { DATOS, detalleCancion, marcasDeAlumno, NIVELES, nombreDePila } from "./ficha.js";
+import { datosQueFaltan, detalleCancion, marcasDeAlumno, NIVELES, nombrarLoQueFalta, nombreDePila } from "./ficha.js";
 import { generarResumenParaIA, modulosById, nombreModuloConNumero, vistoDelModulo } from "./metodo-helper.js";
 import {
   diaDeHoy, enumerar, ESPORADICO, formatearFecha, hoyLocal, mesYDia, minutosDe,
@@ -129,6 +129,8 @@ export function describirFichas({ estado, alumnoActivoId }) {
     contar("Cuándo arrancaron, del que más hace al más nuevo", conFecha, (a) => `${nombre(a)} ${formatearFecha(a.datos.primeraClase, true)}`),
     contar("Falta anotar cuándo arrancaron", activos.filter((a) => !a.datos.primeraClase)),
     contar("Cantidad de canciones de cada uno, de más a menos", [...activos].sort((x, y) => y.repertorio.length - x.repertorio.length), (a) => `${nombre(a)} ${a.repertorio.length}`),
+    contar("Con la ficha de Datos completa", activos.filter((a) => datosQueFaltan(a).length === 0)),
+    contar("Con datos sin anotar", activos.filter((a) => datosQueFaltan(a).length > 0), (a) => `${nombre(a)} falta ${nombrarLoQueFalta(a)}`),
     contar("Archivados", archivados)
   ];
 
