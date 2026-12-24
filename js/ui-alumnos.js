@@ -41,7 +41,7 @@ export function vistaAlumnos(app) {
   const dias = diasDesde(leerLS(LS_KEYS.ULTIMO_BACKUP) || "");
   const faltaBackup = app.estado.alumnos.length > 0 && (dias === null || dias >= 7);
 
-  const ficha = (a) => el("div", { className: "alumno", dataset: { id: a.id }, onPointerdown: (ev) => empezarArrastre(app, a, ev) },
+  const ficha = (a) => el("div", { className: `alumno ${a.nombre.length > 11 ? "alumno--largo" : ""}`, dataset: { id: a.id }, onPointerdown: (ev) => empezarArrastre(app, a, ev) },
     enlace(a),
     boton("alumno__mover", iconoMover(), () => dialogoMover(app, a), { "aria-label": `Cambiar de día a ${a.nombre}`, title: "Cambiar de día" }));
 
@@ -66,14 +66,15 @@ export function vistaAlumnos(app) {
       boton("boton", ["Backup", faltaBackup && el("span", { className: "pastilla" }, "hacer uno")], () => dialogoBackup(app)),
       boton("boton", "Ajustes", () => abrirAjustes(app))),
     avisoRetirados(app, app.estado.alumnos.filter((a) => !a.archivado)),
-    el("div", { className: "semana" }, DIAS_SEMANA.map((dia) => {
+    el("div", { className: "semana", style: `--mas: ${Math.max(6, ...DIAS_SEMANA.map((d) => app.delDia(d.id).length))}` }, DIAS_SEMANA.map((dia) => {
       const fichas = lista(dia);
       return zona(dia, `dia ${dia.id === hoy ? "dia--hoy" : ""}`,
         el("h2", null, dia.nombre),
+        dia.id === hoy && el("span", { className: "dia__hoy" }, "Hoy"),
         fichas.length > 0 ? fichas : el("p", { className: "dia__vacio" }, busqueda ? "Ninguno" : "Sin alumnos fijos"));
     })),
     zona(esporadicos, "esporadicos",
-      el("div", { className: "esporadicos__cabeza" }, el("h2", null, esporadicos.nombre), el("span", null, "Para cambiar a alguien de día, arrastralo o tocá las flechitas")),
+      el("div", { className: "esporadicos__cabeza" }, el("h2", null, esporadicos.nombre), el("span", null, "Para cambiar a alguien de día, arrastralo o tocá las flechitas que aparecen al pasar el mouse")),
       el("div", { className: "esporadicos__lista" }, lista(esporadicos))),
     archivados.length > 0 && el("details", { className: "archivados", open: Boolean(busqueda) },
       el("summary", null, `Archivados (${archivados.length})`),
@@ -112,10 +113,10 @@ function empezarArrastre(app, a, inicio) {
     const dy = ev.clientY - inicio.clientY;
     if (!copia) {
       if (Math.hypot(dx, dy) < 8) return; // Todavía puede ser un clic
-      const { left, top, width } = tarjeta.getBoundingClientRect();
+      const { left, top, width, height } = tarjeta.getBoundingClientRect();
       copia = tarjeta.cloneNode(true);
       copia.classList.add("alumno--copia");
-      Object.assign(copia.style, { left: `${left}px`, top: `${top}px`, width: `${width}px` });
+      Object.assign(copia.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
       document.body.append(copia);
       tarjeta.classList.add("alumno--moviendo");
     }
