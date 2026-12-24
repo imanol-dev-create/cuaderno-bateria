@@ -43,7 +43,7 @@ La clave se consigue en [Google AI Studio](https://aistudio.google.com/apikey) (
 - **"Sin ver" es una marca como las demás:** manda la más cercana al ejercicio (número, después frase, después módulo).
 - **Anotar y contestar son dos consultas separadas** (`interpretar` y `responder` en `js/ia.js`). La primera solo avisa que es una pregunta; así, lo que se cambie para contestar no afecta lo que se anota.
 - **Edad y cumpleaños son un solo dato** (`ponerEdad` y `ponerCumpleanos` en `js/ficha.js`): con el día y la edad sale el año, y la edad se calcula siempre a la fecha de hoy.
-- **Privacidad:** al anotar, a Google van lo dictado, el nombre de pila y el día de los alumnos, y las canciones del que está abierto (`construirContexto`). Al preguntar, todo lo que dicen las fichas (`describirFichas`), menos **apellidos y cumpleaños, que no salen nunca**: en su lugar va una marca, y `completarMarcas` pone el dato cuando vuelve la respuesta.
+- **Qué va a Google:** al anotar, lo dictado, los nombres y días de los alumnos y las canciones del abierto (`construirContexto`). Al preguntar, todo lo que dicen las fichas (`describirFichas`). Imanol decidió que se puede mandar todo.
 - **Nada personal en este repositorio, que es público.** `.gitignore` frena los `.json`, pero no si se arrastran en la web de GitHub: nunca subir un backup.
 - **Convive con el Método en la misma dirección:** base propia (`cuaderno_bateria`), claves con prefijo `cuaderno_` y nunca `localStorage.clear()`.
 - **Lo dictado se muestra siempre como texto** (`el()` en `js/utils.js`), nunca como HTML.

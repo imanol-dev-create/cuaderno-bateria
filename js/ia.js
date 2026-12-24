@@ -1,14 +1,13 @@
 // Conexión con Gemini. No guarda nada. Son dos consultas distintas:
-// - `interpretar` pasa lo dictado a acciones. De los alumnos salen el nombre de pila y el día, y las canciones del abierto.
-// - `responder` contesta preguntas. Sale además todo lo que dicen las fichas, menos los apellidos y los cumpleaños:
-//   en su lugar va una marca ({nombre:a3}, {cumple:a3}) que se completa acá, cuando vuelve la respuesta.
+// - `interpretar` pasa lo dictado a acciones.
+// - `responder` contesta preguntas con todo lo que dicen las fichas.
 
 import { CATALOGO_SEMILLA } from "../data/catalogo-canciones.js";
 import {
   GEMINI_API_BASE, GEMINI_MODEL, GEMINI_RESPONSE_SCHEMA, construirPromptPreguntas, construirSystemPrompt
 } from "../data/reglas-ia.js";
 import {
-  datosQueFaltan, detalleCancion, edadDe, marcasDeAlumno, NIVELES, nombrarLoQueFalta, nombreDePila, textoEdad
+  datosQueFaltan, detalleCancion, edadDe, marcasDeAlumno, NIVELES, nombrarLoQueFalta, textoEdad
 } from "./ficha.js";
 import { generarResumenParaIA, modulosById, nombreModuloConNumero, vistoDelModulo } from "./metodo-helper.js";
 import {
@@ -32,7 +31,7 @@ export function construirContexto({ estado, alumnoActivoId }) {
   const tablas = { alumnos: {}, canciones: {} };
   const lista = estado.alumnos.map((a, i) => {
     tablas.alumnos[`a${i + 1}`] = a.id;
-    return `a${i + 1}: ${nombreDePila(a.nombre)} (${nombreDiaPorId(a.dia).toLowerCase()}${a.archivado ? ", archivado" : ""})`;
+    return `a${i + 1}: ${a.nombre} (${nombreDiaPorId(a.dia).toLowerCase()}${a.archivado ? ", archivado" : ""})`;
   });
 
   const lineas = [`HOY: ${hoyLocal()}`];
@@ -41,10 +40,10 @@ export function construirContexto({ estado, alumnoActivoId }) {
     const codigo = Object.keys(tablas.alumnos).find((k) => tablas.alumnos[k] === abierto.id);
     const repertorio = abierto.repertorio.map((c, i) => {
       tablas.canciones[`c${i + 1}`] = c.id;
-      return `c${i + 1}: ${c.titulo}${c.nivel ? ` (${NIVELES[c.nivel].toLowerCase()})` : ""}`;
+      return `c${i + 1}: ${[c.titulo, NIVELES[c.nivel].toLowerCase(), c.nota].filter(Boolean).join(", ")}`;
     });
     lineas.push(
-      `ALUMNO ABIERTO: ${codigo}, ${nombreDePila(abierto.nombre)}`,
+      `ALUMNO ABIERTO: ${codigo}, ${abierto.nombre}`,
       `SU REPERTORIO, EN ORDEN: ${repertorio.join("; ") || "vacío"}`,
       `CANCIONES QUE PIDIÓ: ${abierto.pedidos.map((p) => p.titulo).join("; ") || "ninguna"}`
     );
@@ -102,8 +101,7 @@ function agrupar(alumnos, clavesDe) {
 
 /** Toda la app en texto, con los totales ya contados: la IA cuenta mal. */
 export function describirFichas({ estado, alumnoActivoId }) {
-  const nombre = (a) => `${nombreDePila(a.nombre)} (${nombreDiaPorId(a.dia).toLowerCase()})`;
-  const codigo = (a) => `a${estado.alumnos.indexOf(a) + 1}`;
+  const nombre = (a) => `${a.nombre} (${nombreDiaPorId(a.dia).toLowerCase()})`;
   const activos = estado.alumnos.filter((a) => !a.archivado);
   const archivados = estado.alumnos.filter((a) => a.archivado);
   const abierto = estado.alumnos.find((a) => a.id === alumnoActivoId);
@@ -123,13 +121,25 @@ export function describirFichas({ estado, alumnoActivoId }) {
   const conEdad = activos.filter((a) => edadDe(a.datos) !== null).sort((x, y) => edadDe(x.datos) - edadDe(y.datos));
   const tocaOtro = (a) => a.datos.otrosInstrumentos && a.datos.otrosInstrumentos !== "Ninguno";
 
+  // Los cumpleaños, empezando por el que viene
+  const [anioHoy, mesHoy, diaHoy] = hoyLocal().split("-").map(Number);
+  const conCumple = activos.map((a) => ({ a, cumple: leerCumpleanos(a.datos.cumpleanos) })).filter((x) => x.cumple).map(({ a, cumple }) => {
+    const yaPaso = cumple.mes * 100 + cumple.dia < mesHoy * 100 + diaHoy;
+    const cumplira = cumple.anio ? `, cumple ${anioHoy + (yaPaso ? 1 : 0) - cumple.anio}` : "";
+    return { mes: cumple.mes, orden: cumple.mes * 100 + cumple.dia + (yaPaso ? 1300 : 0), texto: `${nombre(a)} el ${cumple.dia} de ${nombreDeMes(cumple.mes)}${cumplira}` };
+  }).sort((x, y) => x.orden - y.orden);
+  const meses = [...new Set(conCumple.map((x) => x.mes))];
+
   const totales = [
     `Alumnos: ${activos.length} (${activos.filter((a) => a.dia !== ESPORADICO).length} fijos y ${activos.filter((a) => a.dia === ESPORADICO).length} esporádicos)`,
-    ...TODOS_LOS_DIAS.map((d) => contar(d.nombre, activos.filter((a) => a.dia === d.id).sort((x, y) => x.orden - y.orden), (a) => nombreDePila(a.nombre))),
+    ...TODOS_LOS_DIAS.map((d) => contar(d.nombre, activos.filter((a) => a.dia === d.id).sort((x, y) => x.orden - y.orden), (a) => a.nombre)),
     ...contarGrupos(agrupar(activos.filter((a) => a.datos.duracion), (a) => [[`Clase de ${nombreDeDuracion(a.datos.duracion)}`]])),
     contar("Falta anotar la duración de la clase", activos.filter((a) => !a.datos.duracion)),
     contar("Edades, del más chico al más grande", conEdad, (a) => `${nombre(a)} ${textoEdad(a.datos)}`),
     contar("Falta anotar la edad", activos.filter((a) => edadDe(a.datos) === null)),
+    contar("Próximos cumpleaños, en orden", conCumple, (x) => x.texto),
+    ...meses.map((mes) => contar(`Cumplen en ${nombreDeMes(mes)}`, conCumple.filter((x) => x.mes === mes), (x) => x.texto)),
+    contar("Falta anotar el cumpleaños", activos.filter((a) => !leerCumpleanos(a.datos.cumpleanos))),
     contar("Tocan otro instrumento", activos.filter(tocaOtro), (a) => `${nombre(a)} ${a.datos.otrosInstrumentos}`),
     contar("No tocan otro instrumento", activos.filter((a) => a.datos.otrosInstrumentos === "Ninguno")),
     contar("Falta anotar si tocan otro instrumento", activos.filter((a) => !a.datos.otrosInstrumentos)),
@@ -150,7 +160,7 @@ export function describirFichas({ estado, alumnoActivoId }) {
     const falta = "falta anotarlo";
     return [
       `## ${nombre(a)}${a.archivado ? ", archivado" : ""}`,
-      `Nombre completo: {nombre:${codigo(a)}} · Edad: ${textoEdad(a.datos) || falta} · Cumpleaños: ${cumpleanos ? `{cumple:${codigo(a)}}` : falta}`,
+      `Edad: ${textoEdad(a.datos) || falta} · Cumpleaños: ${cumpleanos || falta}`,
       `Primera clase: ${[formatearFecha(primeraClase, true), haceCuanto(primeraClase)].filter(Boolean).join(", ") || falta} · ` +
         `Duración de la clase: ${duracion ? nombreDeDuracion(duracion) : falta} · ` +
         `Batería en casa: ${{ si: "sí", no: "no" }[bateria] || falta}${bateriaDetalle ? ` (${bateriaDetalle})` : ""} · ` +
@@ -183,31 +193,6 @@ export function describirFichas({ estado, alumnoActivoId }) {
     "FICHAS",
     ...[...activos, ...archivados].map(ficha)
   ].join("\n");
-}
-
-/** Lista de cumpleaños armada acá, para no mandarlos: los de un mes, o todos empezando por el que viene. */
-function listarCumpleanos(alumnos, mes) {
-  const activos = alumnos.filter((a) => !a.archivado);
-  const [, mesHoy, diaHoy] = hoyLocal().split("-").map(Number);
-  const falta = ({ fecha }) => (fecha.mes * 100 + fecha.dia - (mesHoy * 100 + diaHoy) + 1300) % 1300;
-  const conFecha = activos.map((a) => ({ a, fecha: leerCumpleanos(a.datos.cumpleanos) })).filter((x) => x.fecha && (!mes || x.fecha.mes === mes))
-    .sort((x, y) => (mes ? x.fecha.dia - y.fecha.dia : falta(x) - falta(y)));
-  const sinFecha = activos.filter((a) => !leerCumpleanos(a.datos.cumpleanos)).map((a) => a.nombre);
-  return [
-    ...conFecha.map(({ a, fecha }) => `${a.nombre}: ${fecha.dia} de ${nombreDeMes(fecha.mes)}`),
-    conFecha.length === 0 && (mes ? `No hay ninguno anotado en ${nombreDeMes(mes)}.` : "No hay ningún cumpleaños anotado."),
-    sinFecha.length > 0 && `Falta anotar el de ${enumerar(sinFecha)}.`
-  ].filter(Boolean).join("\n");
-}
-
-/** Pone los apellidos y cumpleaños donde la IA dejó la marca. */
-export function completarMarcas(texto, alumnos) {
-  return texto.replace(/`?\{+\s*(cumples|cumple|nombre)\s*(?::\s*(a?)(\d+))?\s*\}+`?/gi, (_, que, _a, numero) => {
-    if (que.toLowerCase() === "cumples") return listarCumpleanos(alumnos, Number(numero) || 0);
-    const a = alumnos[Number(numero) - 1];
-    if (!a) return "(no lo encontré)";
-    return que.toLowerCase() === "nombre" ? a.nombre : a.datos.cumpleanos || "(falta anotarlo)";
-  });
 }
 
 // ---------- Consultas ----------
@@ -302,9 +287,8 @@ export async function responder({ apiKey, pregunta, previas = [], estado, alumno
   const instruccionesDeUso = construirPromptPreguntas(generarResumenParaIA(), describirFichas({ estado, alumnoActivoId }));
   const resp = await consultar(apiKey, instruccionesDeUso, [...previas, { profesor: pregunta }]);
   if (!resp.ok) return resp;
-  const crudo = resp.texto.replaceAll("**", "");
-  // `crudo` es lo que se vuelve a mandar si sigue preguntando: con las marcas, sin los datos ya puestos
-  return crudo ? { ok: true, crudo, respuesta: completarMarcas(crudo, estado.alumnos) } : { ok: false, error: "No pude contestar eso. Probá preguntarlo de otra forma." };
+  const respuesta = resp.texto.replaceAll("**", "");
+  return respuesta ? { ok: true, respuesta } : { ok: false, error: "No pude contestar eso. Probá preguntarlo de otra forma." };
 }
 
 /** Una sola llamada mínima, para el botón "Probar" de Ajustes. */

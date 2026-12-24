@@ -150,8 +150,7 @@ export function crearMarca(alumnoId, ref, estado, nota = "", extra = {}) {
   return { key: `${alumnoId}::${ref}`, alumnoId, ref, estado, nota, fecha: hoyLocal(), ...extra };
 }
 
-/** Solo el nombre de pila: es lo único de un alumno que sale hacia Google. */
-export function nombreDePila(nombre) {
+function nombreDePila(nombre) {
   return String(nombre).trim().match(/^((el|la)\s+)?\S*/i)[0]; // "El Negro" es un apodo, va entero
 }
 

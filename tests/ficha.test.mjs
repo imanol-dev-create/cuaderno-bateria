@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   completarAlumno, crearMarca, datosQueFaltan, edadDe, identificarCancion, limpiarInstrumentos, marcasDeAlumno,
-  migrarDesdeV1, nombreDePila, planificar, ponerCumpleanos, ponerEdad, prepararCambio
+  migrarDesdeV1, planificar, ponerCumpleanos, ponerEdad, prepararCambio
 } from "../js/ficha.js";
 import { construirSystemPrompt } from "../data/reglas-ia.js";
 import { bloqueDeModulo, modulosById, vistoDelModulo } from "../js/metodo-helper.js";
@@ -241,11 +241,6 @@ test("fechas aproximadas", () => {
   assert.equal(formatearFecha("2024-03", true), "marzo de 2024");
   assert.equal(formatearFecha("hace mucho"), "hace mucho");
   assert.equal(formatearFecha("2024-15"), "2024-15");
-});
-
-test("a Google solo va el nombre de pila", () => {
-  assert.equal(nombreDePila("Juana Pérez"), "Juana");
-  assert.equal(nombreDePila("El Negro Sosa"), "El Negro");
 });
 
 test("datos de la versión anterior: el repertorio sale de las clases, en orden", () => {

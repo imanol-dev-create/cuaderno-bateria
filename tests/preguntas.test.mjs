@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { completarAlumno, planificar } from "../js/ficha.js";
-import { completarMarcas, describirFichas } from "../js/ia.js";
+import { construirContexto, describirFichas } from "../js/ia.js";
 import { leerCumpleanos, minutosDe } from "../js/utils.js";
 
 const alumnos = [
@@ -30,12 +30,12 @@ const texto = describirFichas({ estado, alumnoActivoId: "j" });
 
 test("los totales van contados y sin archivados", () => {
   for (const linea of [
-    "Alumnos: 2 (1 fijos y 1 esporádicos)", "Jueves: 1 (Juana)", "Lunes: 0", "Esporádicos: 1 (Lucas)",
-    "Tienen batería: 1 (Juana (jueves))", "Falta anotar si tienen batería: 1 (Lucas (esporádico))",
-    "Clase de media hora (30 minutos): 1 (Juana (jueves))", "Falta anotar la duración de la clase: 1 (Lucas (esporádico))",
-    "Etapa 13 · Shuffle: 1 (Juana (jueves))",
-    "Con datos sin anotar: 2 (Juana (jueves) falta edad, otros instrumentos y nivel con que llegó, Lucas (esporádico) falta primera clase, duración, edad, cumpleaños, batería, otros instrumentos y nivel con que llegó)", "Archivados: 1 (Ana (lunes))",
-    "Flaca: 2 (Juana (jueves), Lucas (esporádico))", "ALUMNO ABIERTO: Juana (jueves)"
+    "Alumnos: 2 (1 fijos y 1 esporádicos)", "Jueves: 1 (Juana Pérez)", "Lunes: 0", "Esporádicos: 1 (Lucas Gómez)",
+    "Tienen batería: 1 (Juana Pérez (jueves))", "Falta anotar si tienen batería: 1 (Lucas Gómez (esporádico))",
+    "Clase de media hora (30 minutos): 1 (Juana Pérez (jueves))", "Falta anotar la duración de la clase: 1 (Lucas Gómez (esporádico))",
+    "Etapa 13 · Shuffle: 1 (Juana Pérez (jueves))",
+    "Con datos sin anotar: 2 (Juana Pérez (jueves) falta edad, otros instrumentos y nivel con que llegó, Lucas Gómez (esporádico) falta primera clase, duración, edad, cumpleaños, batería, otros instrumentos y nivel con que llegó)", "Archivados: 1 (Ana Ruiz (lunes))",
+    "Flaca: 2 (Juana Pérez (jueves), Lucas Gómez (esporádico))", "ALUMNO ABIERTO: Juana Pérez (jueves)"
   ]) assert.ok(texto.split("\n").includes(linea), linea);
 });
 
@@ -47,27 +47,24 @@ test("cada ficha dice qué vio, qué le falta y las aclaraciones", () => {
   ]) assert.ok(texto.includes(parte), `${parte}\n\n${texto}`);
 });
 
-test("los apellidos y los cumpleaños no salen: va una marca", () => {
-  for (const privado of ["Pérez", "Gómez", "Ruiz", "14 de marzo"]) assert.ok(!texto.includes(privado), privado);
-  assert.ok(texto.includes("Nombre completo: {nombre:a1} · Edad: falta anotarlo · Cumpleaños: {cumple:a1}"));
-  assert.ok(texto.includes("Nombre completo: {nombre:a2} · Edad: falta anotarlo · Cumpleaños: falta anotarlo"));
-});
-
-test("las marcas se completan con el dato", () => {
-  assert.equal(completarMarcas("Juana cumple el {cumple:a1}.", estado.alumnos), "Juana cumple el 14 de marzo.");
-  assert.equal(completarMarcas("Es {{nombre:a2}} y `{nombre: 1}`", estado.alumnos), "Es Lucas Gómez y Juana Pérez");
-  assert.equal(completarMarcas("{cumples:3}", estado.alumnos), "Juana Pérez: 14 de marzo\nFalta anotar el de Lucas Gómez.");
-  assert.equal(completarMarcas("{cumples:5}", estado.alumnos), "No hay ninguno anotado en mayo.\nFalta anotar el de Lucas Gómez.");
-  assert.equal(completarMarcas("{cumple:a99}", estado.alumnos), "(no lo encontré)");
-});
-
-test("la lista de cumpleaños empieza por el que viene", () => {
+test("cumpleaños: empieza por el que viene, por mes y con los años que cumple", () => {
   const hoy = new Date();
   const enDias = (n) => new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + n);
-  const texto = (d) => `${d.getDate()}/${d.getMonth() + 1}`;
-  const lista = [["Ayer", -1], ["Hoy", 0], ["Pronto", 20], ["Lejos", 200]].map(([nombre, n]) =>
-    completarAlumno({ id: nombre, nombre, dia: "lun", datos: { cumpleanos: texto(enDias(n)) } }));
-  assert.deepEqual(completarMarcas("{cumples}", lista).split("\n").map((l) => l.split(":")[0]), ["Hoy", "Pronto", "Lejos", "Ayer"]);
+  const lista = [["Ayer", -1], ["Hoy", 0], ["Pronto", 20], ["Lejos", 200]].map(([nombre, n]) => {
+    const d = enDias(n);
+    return completarAlumno({ id: nombre, nombre, dia: "lun", datos: { cumpleanos: `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear() - 10}` } });
+  });
+  const t = describirFichas({ estado: { alumnos: lista, marcas: [] }, alumnoActivoId: null });
+  const linea = t.split("\n").find((l) => l.startsWith("Próximos cumpleaños"));
+  assert.deepEqual(["Hoy", "Pronto", "Lejos", "Ayer"].map((n) => linea.indexOf(n)).toSorted((a, b) => a - b), ["Hoy", "Pronto", "Lejos", "Ayer"].map((n) => linea.indexOf(n)));
+  assert.match(linea, /Hoy \(lunes\) el \d+ de [a-z]+, cumple 10/);
+  assert.match(linea, /Ayer \(lunes\) el \d+ de [a-z]+, cumple 11/);
+  assert.ok(texto.includes("Cumplen en marzo: 1 (Juana Pérez (jueves) el 14 de marzo)"));
+});
+
+test("los nombres van completos, para distinguir a dos que se llaman igual", () => {
+  assert.match(construirContexto({ estado, alumnoActivoId: "j" }).texto, /ALUMNO ABIERTO: a1, Juana Pérez[^]*a2: Lucas Gómez \(esporádico\)/);
+  assert.ok(texto.includes("## Lucas Gómez (esporádico)") && texto.includes("Cumpleaños: 14 de marzo"));
 });
 
 test("duraciones y cumpleaños escritos de cualquier forma", () => {
@@ -85,11 +82,10 @@ test("duraciones y cumpleaños escritos de cualquier forma", () => {
   for (const [entra, sale] of Object.entries(fechas)) assert.deepEqual(leerCumpleanos(entra), sale && { dia: sale[0], mes: sale[1], anio: sale[2] }, entra);
 });
 
-test("al preguntar va la edad, pero no la fecha de nacimiento", () => {
+test("edades e instrumentos", () => {
   const anio = new Date().getFullYear() - 13;
   const a = completarAlumno({ id: "x", nombre: "Teo Paz", dia: "lun", datos: { cumpleanos: `1 de enero de ${anio}`, otrosInstrumentos: "Guitarra" } });
   const t = describirFichas({ estado: { alumnos: [a], marcas: [] }, alumnoActivoId: "x" });
-  assert.ok(t.includes("Edades, del más chico al más grande: 1 (Teo (lunes) 13 años)"));
-  assert.ok(t.includes("Tocan otro instrumento: 1 (Teo (lunes) Guitarra)"));
-  assert.ok(!t.includes(String(anio)) && !t.includes("enero de"));
+  assert.ok(t.includes("Edades, del más chico al más grande: 1 (Teo Paz (lunes) 13 años)"));
+  assert.ok(t.includes("Tocan otro instrumento: 1 (Teo Paz (lunes) Guitarra)"));
 });

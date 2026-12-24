@@ -245,8 +245,7 @@ export function abrirAjustes(app, motivo = "") {
     el("label", { for: "clave" }, "Clave gratis de Google (Gemini)"), clave,
     el("p", null, "Se guarda solo en esta computadora y nunca va en el backup. ",
       el("a", { href: "https://aistudio.google.com/apikey", target: "_blank", rel: "noopener" }, "Conseguir una clave")),
-    el("p", null, "Al dictar, a Google le llega lo que decís, el nombre de pila y el día de tus alumnos, y las canciones del que está abierto. Si hacés una pregunta, le llega todo lo que dicen las fichas, incluido «Para tener en cuenta»."),
-    el("p", null, "Los apellidos y los cumpleaños no se mandan nunca, salvo que los digas vos: los completa la app en tu computadora."),
+    el("p", null, "El chat usa Google para entender lo que decís, y le pasa los datos de las fichas para contestarte."),
     el("div", { className: "dialogo__botones" }, el("button", { type: "submit", className: "boton boton--listo" }, "Guardar y probar")),
     aviso));
 }
