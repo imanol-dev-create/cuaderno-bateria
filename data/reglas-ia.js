@@ -58,7 +58,7 @@ export const GEMINI_RESPONSE_SCHEMA = {
           bloque: opcional("STRING", { enum: ["ritmos", "breaks", "estilos", "tecnica"] }),
 
           // dato
-          campo: opcional("STRING", { enum: ["primeraClase", "duracion", "bateria", "cumpleanos", "nivelInicial"] }),
+          campo: opcional("STRING", { enum: ["primeraClase", "duracion", "edad", "cumpleanos", "bateria", "otrosInstrumentos", "nivelInicial"] }),
           valor: opcional("STRING"),
 
           // crearAlumno, moverAlumno
@@ -105,7 +105,7 @@ ACCIONES
   * nota: aclaración sobre esos números. notaModulo: aclaración sobre el módulo en general ("recién empezamos con shuffle").
   * Si pasa por varios estados, una acción por estado ("vimos el 1 y el 2, y el 5 todavía no sale").
 - "extra": un ritmo, break o ejercicio que NO está en el Método ("un break que inventamos"): "titulo" y "bloque".
-- "dato": "campo" + "valor". primeraClase (cuándo empezó: AAAA-MM o AAAA), duracion ("1 hora", "45 minutos"), bateria ("si" o "no", con el detalle en "nota"), cumpleanos ("14 de marzo"), nivelInicial (con qué nivel llegó, con sus palabras).
+- "dato": "campo" + "valor". primeraClase (cuándo empezó: AAAA-MM o AAAA), duracion ("1 hora", "45 minutos"), edad (solo el número: "12"), cumpleanos ("14 de marzo", o "14 de marzo de 2012" si dice el año; no calcules el año), bateria ("si" o "no", con el detalle en "nota"), otrosInstrumentos ("guitarra y piano"; "no" si no toca otro), nivelInicial (con qué nivel llegó, con sus palabras). Si dice la edad y el cumpleaños, van las dos.
 - "nota": algo para tener en cuenta de la persona o de cómo toca en general, en "nota" ("se frustra si vamos rápido", "le cuesta la velocidad en todo", "toca con el hermano").
 - "pedido": una canción que el alumno PIDIÓ o quiere tocar y todavía no vio ("me pidió Enter Sandman"). "quitarPedido": ya no la quiere.
 - "crearAlumno": "nombre" y "dia". Si no dice el día, o dice que viene cada tanto, dia "esporadico". Lo que diga después de ese alumno va en acciones siguientes, sin "alumnoId".
@@ -141,6 +141,9 @@ EJEMPLOS
 
 "Alumno nuevo, Bruno, los martes. Empezó en agosto del 25, tiene batería eléctrica y me pidió Enter Sandman"
 {"acciones":[{"tipo":"crearAlumno","nombre":"Bruno","dia":"mar"},{"tipo":"dato","campo":"primeraClase","valor":"2025-08"},{"tipo":"dato","campo":"bateria","valor":"si","nota":"eléctrica"},{"tipo":"pedido","titulo":"Enter Sandman"}],"duda":null}
+
+"Tiene 12 años, cumple el 14 de marzo, toca un poco la guitarra y arrancó desde cero"
+{"acciones":[{"tipo":"dato","campo":"edad","valor":"12"},{"tipo":"dato","campo":"cumpleanos","valor":"14 de marzo"},{"tipo":"dato","campo":"otrosInstrumentos","valor":"un poco la guitarra"},{"tipo":"dato","campo":"nivelInicial","valor":"desde cero"}],"duda":null}
 
 "Cuántos alumnos tengo los jueves"
 {"acciones":[],"pregunta":true,"duda":null}

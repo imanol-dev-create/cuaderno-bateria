@@ -7,10 +7,12 @@ import { CATALOGO_SEMILLA } from "../data/catalogo-canciones.js";
 import {
   GEMINI_API_BASE, GEMINI_MODEL, GEMINI_RESPONSE_SCHEMA, construirPromptPreguntas, construirSystemPrompt
 } from "../data/reglas-ia.js";
-import { datosQueFaltan, detalleCancion, marcasDeAlumno, NIVELES, nombrarLoQueFalta, nombreDePila } from "./ficha.js";
+import {
+  datosQueFaltan, detalleCancion, edadDe, marcasDeAlumno, NIVELES, nombrarLoQueFalta, nombreDePila, textoEdad
+} from "./ficha.js";
 import { generarResumenParaIA, modulosById, nombreModuloConNumero, vistoDelModulo } from "./metodo-helper.js";
 import {
-  diaDeHoy, enumerar, ESPORADICO, formatearFecha, hoyLocal, mesYDia, minutosDe,
+  diaDeHoy, enumerar, ESPORADICO, formatearFecha, hoyLocal, leerCumpleanos, minutosDe,
   nombreDeMes, nombreDiaPorId, normalizarTexto, TODOS_LOS_DIAS
 } from "./utils.js";
 
@@ -118,11 +120,19 @@ export function describirFichas({ estado, alumnoActivoId }) {
   }));
   const conFecha = activos.filter((a) => /^\d{4}/.test(a.datos.primeraClase)).sort((x, y) => x.datos.primeraClase.localeCompare(y.datos.primeraClase));
 
+  const conEdad = activos.filter((a) => edadDe(a.datos) !== null).sort((x, y) => edadDe(x.datos) - edadDe(y.datos));
+  const tocaOtro = (a) => a.datos.otrosInstrumentos && a.datos.otrosInstrumentos !== "Ninguno";
+
   const totales = [
     `Alumnos: ${activos.length} (${activos.filter((a) => a.dia !== ESPORADICO).length} fijos y ${activos.filter((a) => a.dia === ESPORADICO).length} esporádicos)`,
     ...TODOS_LOS_DIAS.map((d) => contar(d.nombre, activos.filter((a) => a.dia === d.id).sort((x, y) => x.orden - y.orden), (a) => nombreDePila(a.nombre))),
     ...contarGrupos(agrupar(activos.filter((a) => a.datos.duracion), (a) => [[`Clase de ${nombreDeDuracion(a.datos.duracion)}`]])),
     contar("Falta anotar la duración de la clase", activos.filter((a) => !a.datos.duracion)),
+    contar("Edades, del más chico al más grande", conEdad, (a) => `${nombre(a)} ${textoEdad(a.datos)}`),
+    contar("Falta anotar la edad", activos.filter((a) => edadDe(a.datos) === null)),
+    contar("Tocan otro instrumento", activos.filter(tocaOtro), (a) => `${nombre(a)} ${a.datos.otrosInstrumentos}`),
+    contar("No tocan otro instrumento", activos.filter((a) => a.datos.otrosInstrumentos === "Ninguno")),
+    contar("Falta anotar si tocan otro instrumento", activos.filter((a) => !a.datos.otrosInstrumentos)),
     contar("Tienen batería", activos.filter((a) => a.datos.bateria === "si")),
     contar("No tienen batería", activos.filter((a) => a.datos.bateria === "no")),
     contar("Falta anotar si tienen batería", activos.filter((a) => !a.datos.bateria)),
@@ -136,15 +146,15 @@ export function describirFichas({ estado, alumnoActivoId }) {
 
   const ficha = (a) => {
     const { modulos, extras } = vistos.get(a);
-    const { primeraClase, duracion, bateria, bateriaDetalle, cumpleanos, nivelInicial } = a.datos;
+    const { primeraClase, duracion, bateria, bateriaDetalle, cumpleanos, otrosInstrumentos, nivelInicial } = a.datos;
     const falta = "falta anotarlo";
     return [
       `## ${nombre(a)}${a.archivado ? ", archivado" : ""}`,
-      `Nombre completo: {nombre:${codigo(a)}} · Cumpleaños: ${cumpleanos ? `{cumple:${codigo(a)}}` : falta}`,
+      `Nombre completo: {nombre:${codigo(a)}} · Edad: ${textoEdad(a.datos) || falta} · Cumpleaños: ${cumpleanos ? `{cumple:${codigo(a)}}` : falta}`,
       `Primera clase: ${[formatearFecha(primeraClase, true), haceCuanto(primeraClase)].filter(Boolean).join(", ") || falta} · ` +
         `Duración de la clase: ${duracion ? nombreDeDuracion(duracion) : falta} · ` +
         `Batería en casa: ${{ si: "sí", no: "no" }[bateria] || falta}${bateriaDetalle ? ` (${bateriaDetalle})` : ""} · ` +
-        `Con qué nivel llegó: ${nivelInicial || falta}`,
+        `Otros instrumentos: ${otrosInstrumentos || falta} · Con qué nivel llegó: ${nivelInicial || falta}`,
       `Repertorio en orden, ${a.repertorio.length} canciones: ${a.repertorio.map((c, i) =>
         `${i + 1}. ${[c.titulo + (c.artista ? ` de ${c.artista}` : ""), NIVELES[c.nivel].toLowerCase(), detalleCancion(c, true)].filter(Boolean).join(", ")}`).join("; ") || "ninguna"}`,
       `Canciones que pidió: ${a.pedidos.map((p) => p.titulo).join("; ") || "ninguna"}`,
@@ -180,9 +190,9 @@ function listarCumpleanos(alumnos, mes) {
   const activos = alumnos.filter((a) => !a.archivado);
   const [, mesHoy, diaHoy] = hoyLocal().split("-").map(Number);
   const falta = ({ fecha }) => (fecha.mes * 100 + fecha.dia - (mesHoy * 100 + diaHoy) + 1300) % 1300;
-  const conFecha = activos.map((a) => ({ a, fecha: mesYDia(a.datos.cumpleanos) })).filter((x) => x.fecha && (!mes || x.fecha.mes === mes))
+  const conFecha = activos.map((a) => ({ a, fecha: leerCumpleanos(a.datos.cumpleanos) })).filter((x) => x.fecha && (!mes || x.fecha.mes === mes))
     .sort((x, y) => (mes ? x.fecha.dia - y.fecha.dia : falta(x) - falta(y)));
-  const sinFecha = activos.filter((a) => !mesYDia(a.datos.cumpleanos)).map((a) => a.nombre);
+  const sinFecha = activos.filter((a) => !leerCumpleanos(a.datos.cumpleanos)).map((a) => a.nombre);
   return [
     ...conFecha.map(({ a, fecha }) => `${a.nombre}: ${fecha.dia} de ${nombreDeMes(fecha.mes)}`),
     conFecha.length === 0 && (mes ? `No hay ninguno anotado en ${nombreDeMes(mes)}.` : "No hay ningún cumpleaños anotado."),

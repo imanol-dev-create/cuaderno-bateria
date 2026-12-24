@@ -89,16 +89,34 @@ export function minutosDe(texto) {
   return minutos ? Number(minutos[1]) : null;
 }
 
-/** Mes y día de un cumpleaños escrito como salga: "14 de marzo", "14/3", "14/03/2012". Null si no se entiende. */
-export function mesYDia(texto) {
-  const t = String(texto || "").toLowerCase();
-  const valida = (mes, dia) => (mes >= 1 && mes <= 12 && dia >= 1 && dia <= 31 ? { mes, dia } : null);
-  let m = t.match(/\d{4}-(\d{1,2})-(\d{1,2})/);
-  if (m) return valida(Number(m[1]), Number(m[2]));
-  m = t.match(/(\d{1,2})\s*(?:de\s+)?([a-zñ]{3,})/);
-  if (m) return valida(MESES.findIndex((nombre) => nombre.startsWith(m[2].slice(0, 3).replace("set", "sep"))) + 1, Number(m[1]));
-  m = t.match(/(\d{1,2})[/-](\d{1,2})/);
-  return m ? valida(Number(m[2]), Number(m[1])) : null;
+/** Cumpleaños escrito como salga: "14 de marzo", "14/3", "14/03/2012". Devuelve { dia, mes, anio } (anio puede ser null) o null. */
+export function leerCumpleanos(texto) {
+  const t = String(texto || "").toLowerCase().replace(/^primero\b/, "1");
+  const anioDe = (a) => {
+    if (!a) return null;
+    const actual = new Date().getFullYear();
+    const n = a.length === 4 ? Number(a) : Number(a) + (Number(a) > actual % 100 ? 1900 : 2000);
+    return n >= 1900 && n <= actual ? n : null;
+  };
+  const armar = (dia, mes, anio) => (mes >= 1 && mes <= 12 && dia >= 1 && dia <= 31 ? { dia, mes, anio: anioDe(anio) } : null);
+
+  let m = t.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return armar(Number(m[3]), Number(m[2]), m[1]);
+  m = t.match(/(\d{1,2})(?:ro|°|º)?\s*(?:de\s+)?([a-zñ]{3,})\.?(?:,?\s*(?:de|del)\s+(?:a[nñ]o\s+)?(\d{4}|\d{2})\b|,?\s+(\d{4})\b)?/);
+  if (m) return armar(Number(m[1]), MESES.findIndex((nombre) => nombre.startsWith(m[2].slice(0, 3).replace("set", "sep"))) + 1, m[3] || m[4]);
+  m = t.match(/(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}|\d{2})\b)?/);
+  return m ? armar(Number(m[1]), Number(m[2]), m[3]) : null;
+}
+
+export function escribirCumpleanos({ dia, mes, anio }) {
+  return `${dia} de ${MESES[mes - 1]}${anio ? ` de ${anio}` : ""}`;
+}
+
+/** Año en que nació quien cumple ese día y tenía esa edad en la fecha `al` (AAAA-MM-DD). */
+export function anioDeNacimiento({ dia, mes }, edad, al) {
+  const [anio, mesAl, diaAl] = al.split("-").map(Number);
+  const yaCumplio = mes * 100 + dia <= mesAl * 100 + diaAl;
+  return anio - edad - (yaCumplio ? 0 : 1);
 }
 
 export const nombreDeMes = (n) => MESES[n - 1] || "";
@@ -144,7 +162,7 @@ export function el(tag, attrs = null, ...hijos) {
     else if (key === "dataset") Object.assign(node.dataset, val);
     else if (key.startsWith("on")) node.addEventListener(key.slice(2).toLowerCase(), val);
     else if (key === "disabled" || key === "selected" || key === "readOnly") node[key] = Boolean(val);
-    else if (key === "value") node.value = val;
+    else if (key === "value") node.value = node.defaultValue = val; // Con defaultValue se sabe si después lo cambiaron
     else node.setAttribute(key, val === true ? "" : String(val));
   }
   for (const hijo of hijos.flat(Infinity)) {

@@ -13,12 +13,15 @@ import {
 } from "./metodo-helper.js";
 import {
   ahoraLocalISO,
+  anioDeNacimiento,
   clonar,
   enumerar,
+  escribirCumpleanos,
   ESPORADICO,
   formatearFecha,
   generarId,
   hoyLocal,
+  leerCumpleanos,
   nombreDiaPorId,
   normalizarFecha,
   normalizarTexto,
@@ -37,12 +40,15 @@ const BLOQUES_METODO = ["ritmos", "breaks", "estilos", "tecnica"];
 // Cómo sale una canción. 0 = sin definir
 export const NIVELES = ["", "Recién empieza", "Hay que reforzar", "Sale bien", "Sale muy bien"];
 
+// Lo que hay que saber de cada alumno. Mientras falta, aparece en amarillo con la pregunta para hacerle.
 export const DATOS = [
-  { id: "primeraClase", nombre: "Primera clase", ejemplo: "marzo 2024" },
-  { id: "duracion", nombre: "Duración", ejemplo: "1 hora" },
-  { id: "bateria", nombre: "Batería en casa", corto: "batería" },
-  { id: "cumpleanos", nombre: "Cumpleaños", ejemplo: "14 de marzo" },
-  { id: "nivelInicial", nombre: "Con qué nivel llegó", corto: "nivel con que llegó", ejemplo: "Desde cero" }
+  { id: "primeraClase", nombre: "Primera clase", pregunta: "¿Cuándo arrancó?" },
+  { id: "duracion", nombre: "Duración", pregunta: "¿Media hora, una hora?" },
+  { id: "edad", nombre: "Edad", pregunta: "¿Cuántos años tenés?" },
+  { id: "cumpleanos", nombre: "Cumpleaños", pregunta: "¿Cuándo cumplís?" },
+  { id: "bateria", nombre: "Batería en casa", corto: "batería", pregunta: "¿Tenés batería?" },
+  { id: "otrosInstrumentos", nombre: "Otros instrumentos", pregunta: "¿Tocás algún otro?" },
+  { id: "nivelInicial", nombre: "Con qué nivel llegó", corto: "nivel con que llegó", pregunta: "¿Desde cero? ¿Ya tocaba?" }
 ];
 
 const TEXTO_ESTADO = { bien: "Visto", proceso: "Todavía no sale", nada: "Sin ver" };
@@ -51,12 +57,19 @@ const TEXTO_ESTADO = { bien: "Visto", proceso: "Todavía no sale", nada: "Sin ve
 
 /** Completa lo que falte, así un alumno viejo o cargado a medias nunca rompe la pantalla. */
 export function completarAlumno(a) {
+  const cumple = leerCumpleanos(a.datos?.cumpleanos);
   return {
     ...a,
     dia: TODOS_LOS_DIAS.some((d) => d.id === a.dia) ? a.dia : ESPORADICO,
     orden: Number(a.orden) || 0,
     archivado: Boolean(a.archivado),
-    datos: { ...Object.fromEntries(DATOS.map((d) => [d.id, ""])), bateriaDetalle: "", ...a.datos },
+    datos: {
+      ...Object.fromEntries(DATOS.map((d) => [d.id, ""])),
+      bateriaDetalle: "",
+      edadAl: "", // Qué día se anotó la edad, para que siga creciendo aunque no se sepa el cumpleaños
+      ...a.datos,
+      ...(cumple && { cumpleanos: escribirCumpleanos(cumple) })
+    },
     repertorio: (a.repertorio || []).map((c) => ({ artista: "", fecha: "", nivel: 0, nota: "", ...c })),
     pedidos: (a.pedidos || []).map((p) => ({ artista: "", ...p })),
     notas: a.notas || [],
@@ -71,12 +84,62 @@ export function crearAlumno(nombre, dia, alumnos) {
 }
 
 export function datosQueFaltan(alumno) {
-  return DATOS.filter((d) => !alumno.datos[d.id]);
+  return DATOS.filter((d) => (d.id === "edad" ? edadDe(alumno.datos) === null : !alumno.datos[d.id]));
 }
 
 /** "duración y cumpleaños", o vacío si está todo. */
 export function nombrarLoQueFalta(alumno) {
   return enumerar(datosQueFaltan(alumno).map((d) => d.corto || d.nombre.toLowerCase()));
+}
+
+// ---------- Edad y cumpleaños ----------
+// Son dos preguntas, pero un solo dato: con el día y la edad sale el año, y desde ahí la edad se actualiza sola.
+
+export function edadDe(datos, hoy = hoyLocal()) {
+  const cumple = leerCumpleanos(datos.cumpleanos);
+  const [anio, mes, dia] = hoy.split("-").map(Number);
+  if (cumple?.anio) return anio - cumple.anio - (mes * 100 + dia < cumple.mes * 100 + cumple.dia ? 1 : 0);
+  if (!datos.edad) return null;
+  const [anioAl, mesAl, diaAl] = (datos.edadAl || hoy).split("-").map(Number);
+  return Number(datos.edad) + anio - anioAl - (mes * 100 + dia < mesAl * 100 + diaAl ? 1 : 0);
+}
+
+export function textoEdad(datos) {
+  const edad = edadDe(datos);
+  return edad === null ? "" : `${edad} ${edad === 1 ? "año" : "años"}`;
+}
+
+/** Junta el día del cumpleaños con una edad, si hay las dos cosas. */
+function juntarNacimiento(datos, cumple, edad, al) {
+  if (cumple && edad) {
+    datos.cumpleanos = escribirCumpleanos({ ...cumple, anio: anioDeNacimiento(cumple, Number(edad), al) });
+    datos.edad = datos.edadAl = "";
+  } else {
+    datos.edad = edad;
+    datos.edadAl = edad ? al : "";
+  }
+}
+
+export function ponerEdad(datos, texto, hoy = hoyLocal()) {
+  const edad = String(texto ?? "").match(/\d{1,2}/)?.[0] || "";
+  const cumple = leerCumpleanos(datos.cumpleanos);
+  if (cumple) datos.cumpleanos = escribirCumpleanos({ ...cumple, anio: null });
+  juntarNacimiento(datos, cumple, edad, hoy);
+}
+
+export function ponerCumpleanos(datos, texto, hoy = hoyLocal()) {
+  const cumple = leerCumpleanos(texto);
+  // La edad que ya se sabía: anotada aparte, o la que salía del cumpleaños anterior
+  const [edad, al] = datos.edad ? [datos.edad, datos.edadAl || hoy] : [String(edadDe(datos, hoy) ?? ""), hoy];
+  datos.cumpleanos = cumple ? escribirCumpleanos(cumple) : String(texto ?? "").trim();
+  if (cumple?.anio) datos.edad = datos.edadAl = "";
+  else juntarNacimiento(datos, cumple, edad, al);
+}
+
+/** "no" y parecidos quedan como "Ninguno", así se ve que ya se preguntó. */
+export function limpiarInstrumentos(texto) {
+  const t = String(texto ?? "").trim();
+  return /^(no|nada|ningun[oa]?)( toca)?( (nada|ningun[oa]?|otr[oa]|mas))?( instrumento)?$/.test(normalizarTexto(t)) ? "Ninguno" : t;
 }
 
 export function marcasDeAlumno(marcas, alumnoId) {
@@ -341,8 +404,15 @@ export function planificar(acciones, { estado, alumnoActivoId = null, tablas = {
           al.datos.bateria = !valor ? "" : no ? "no" : "si";
           al.datos.bateriaDetalle = texto(acc.nota);
           anotar("datos", al.datos.bateria === "si" ? "Tiene batería" : "No tiene batería", al.datos.bateriaDetalle);
+        } else if (dato.id === "edad") {
+          ponerEdad(al.datos, valor);
+          anotar("datos", `Edad: ${textoEdad(al.datos) || "sin dato"}`, leerCumpleanos(al.datos.cumpleanos)?.anio ? `Cumple el ${al.datos.cumpleanos}` : "");
+        } else if (dato.id === "cumpleanos") {
+          ponerCumpleanos(al.datos, valor);
+          anotar("datos", `Cumpleaños: ${al.datos.cumpleanos || "sin dato"}`, textoEdad(al.datos));
         } else {
-          al.datos[dato.id] = dato.id === "primeraClase" ? normalizarFecha(valor) : valor;
+          const limpiar = { primeraClase: normalizarFecha, otrosInstrumentos: limpiarInstrumentos }[dato.id];
+          al.datos[dato.id] = limpiar ? limpiar(valor) : valor;
           anotar("datos", `${dato.nombre}: ${formatearFecha(al.datos[dato.id], true) || "sin dato"}`);
         }
         break;

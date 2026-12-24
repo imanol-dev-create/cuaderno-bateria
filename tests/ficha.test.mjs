@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  completarAlumno, crearMarca, datosQueFaltan, identificarCancion, marcasDeAlumno,
-  migrarDesdeV1, nombreDePila, planificar, prepararCambio
+  completarAlumno, crearMarca, datosQueFaltan, edadDe, identificarCancion, limpiarInstrumentos, marcasDeAlumno,
+  migrarDesdeV1, nombreDePila, planificar, ponerCumpleanos, ponerEdad, prepararCambio
 } from "../js/ficha.js";
 import { construirSystemPrompt } from "../data/reglas-ia.js";
 import { bloqueDeModulo, modulosById, vistoDelModulo } from "../js/metodo-helper.js";
@@ -129,7 +129,7 @@ test("ejercicios que no están en el Método", () => {
 });
 
 test("datos, notas y lo que falta", () => {
-  assert.equal(datosQueFaltan(alumno()).length, 5);
+  assert.equal(datosQueFaltan(alumno()).length, 7);
   const { juana } = dictar([
     { tipo: "dato", campo: "primeraClase", valor: "marzo de 2024" },
     { tipo: "dato", campo: "bateria", valor: "sí", nota: "eléctrica" },
@@ -138,7 +138,54 @@ test("datos, notas y lo que falta", () => {
   ]);
   assert.deepEqual([juana.datos.primeraClase, juana.datos.bateria, juana.datos.bateriaDetalle], ["2024-03", "si", "eléctrica"]);
   assert.equal(juana.notas.length, 1);
-  assert.equal(datosQueFaltan(juana).length, 3);
+  assert.equal(datosQueFaltan(juana).length, 5);
+});
+
+test("edad y cumpleaños se juntan, en cualquier orden, y la edad se actualiza sola", () => {
+  const hoy = "2026-12-24";
+  const nuevo = () => alumno().datos;
+
+  const uno = nuevo();
+  ponerCumpleanos(uno, "14/3", hoy);
+  assert.deepEqual([uno.cumpleanos, edadDe(uno, hoy)], ["14 de marzo", null]);
+  ponerEdad(uno, "12 años", hoy);
+  assert.equal(uno.cumpleanos, "14 de marzo de 2014");
+  assert.deepEqual([edadDe(uno, hoy), edadDe(uno, "2027-03-13"), edadDe(uno, "2027-03-14")], [12, 12, 13]);
+
+  const dos = nuevo();
+  ponerEdad(dos, "12", hoy);
+  assert.deepEqual([edadDe(dos, hoy), edadDe(dos, "2028-01-10")], [12, 13]); // Sin el cumpleaños, suma un año por año
+  ponerCumpleanos(dos, "28 de diciembre", "2027-06-01"); // La edad se había anotado antes de que cumpliera
+  assert.equal(dos.cumpleanos, "28 de diciembre de 2013");
+
+  const tres = nuevo();
+  ponerCumpleanos(tres, "14 de marzo de 2012", hoy);
+  assert.equal(edadDe(tres, hoy), 14);
+  ponerEdad(tres, "13", hoy); // Si corrige la edad, cambia el año
+  assert.equal(tres.cumpleanos, "14 de marzo de 2013");
+  ponerCumpleanos(tres, "15 de marzo", hoy); // Si corrige el día, la edad queda
+  assert.equal(tres.cumpleanos, "15 de marzo de 2013");
+  ponerEdad(tres, "", hoy);
+  assert.deepEqual([tres.cumpleanos, edadDe(tres, hoy)], ["15 de marzo", null]);
+  ponerCumpleanos(tres, "", hoy);
+  assert.equal(tres.cumpleanos, "");
+});
+
+test("otros instrumentos: 'no' queda anotado como Ninguno", () => {
+  for (const t of ["no", "No.", "ninguno", "nada", "no toca ninguno", "no toca otro instrumento"]) assert.equal(limpiarInstrumentos(t), "Ninguno", t);
+  for (const t of ["guitarra", "no mucho, un poco de piano", ""]) assert.equal(limpiarInstrumentos(t), t);
+});
+
+test("dictar edad, cumpleaños e instrumentos juntos", () => {
+  const { juana, plan } = dictar([
+    { tipo: "dato", campo: "edad", valor: "12" },
+    { tipo: "dato", campo: "cumpleanos", valor: "14 de marzo" },
+    { tipo: "dato", campo: "otrosInstrumentos", valor: "no toca ninguno" }
+  ]);
+  assert.match(juana.datos.cumpleanos, /^14 de marzo de \d{4}$/);
+  assert.equal(edadDe(juana.datos), 12);
+  assert.equal(juana.datos.otrosInstrumentos, "Ninguno");
+  assert.deepEqual(plan.renglones.slice(0, 2).map((r) => r.nota), ["", "12 años"]);
 });
 
 test("alumno nuevo: lo que sigue es para él, y no se repiten nombres", () => {
@@ -217,7 +264,7 @@ test("datos de la versión anterior: el repertorio sale de las clases, en orden"
   });
   const [a] = alumnos;
   assert.deepEqual(a.repertorio.map((c) => [c.titulo, c.fecha, c.nota]), [["Seven Nation Army", "", ""], ["Flaca", "2026-11", "falta el final"], ["Tema suelto", "2026-12", ""]]);
-  assert.deepEqual([a.archivado, a.datos.duracion, a.datos.bateria, a.datos.cumpleanos, a.datos.nivelInicial], [true, "1 hora", "si", "14/03", "Desde cero"]);
+  assert.deepEqual([a.archivado, a.datos.duracion, a.datos.bateria, a.datos.cumpleanos, a.datos.nivelInicial], [true, "1 hora", "si", "14 de marzo", "Desde cero"]);
   assert.deepEqual(a.notas.map((n) => n.texto), ["Toca con el hermano", "Le encanta Nirvana"]);
   assert.deepEqual(a.pedidos.map((p) => p.titulo), ["Enter Sandman"]);
   assert.equal(marcas[1].bloque, "ritmos");
@@ -225,7 +272,7 @@ test("datos de la versión anterior: el repertorio sale de las clases, en orden"
 
 test("los ejemplos que se le muestran a la IA son acciones válidas", () => {
   const ejemplos = construirSystemPrompt("", "").split("\n").filter((l) => l.startsWith('{"acciones"'));
-  assert.equal(ejemplos.length, 5);
+  assert.equal(ejemplos.length, 6);
   for (const ejemplo of ejemplos.map((l) => JSON.parse(l))) {
     if (ejemplo.pregunta) assert.equal(ejemplo.acciones.length, 0);
     else assert.equal(dictar(ejemplo.acciones).ok, true, JSON.stringify(ejemplo));

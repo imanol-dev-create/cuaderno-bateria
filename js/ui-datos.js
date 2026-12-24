@@ -1,6 +1,7 @@
-// Pantalla "Datos" de un alumno: se escribe encima y se guarda solo.
+// Pantalla "Datos" de un alumno: lo que falta está en amarillo, con la pregunta para hacerle.
+// Se escribe encima y se guarda solo. Con Enter pasa a la siguiente pregunta que falta.
 
-import { DATOS, identificarCancion } from "./ficha.js";
+import { DATOS, datosQueFaltan, identificarCancion, limpiarInstrumentos, ponerCumpleanos, ponerEdad, textoEdad } from "./ficha.js";
 import { selectorDeDia } from "./ui-alumnos.js";
 import { cabezaGrande } from "./ui-ficha.js";
 import { boton, el, formatearFecha, generarId, normalizarFecha, normalizarTexto } from "./utils.js";
@@ -8,24 +9,33 @@ import { boton, el, formatearFecha, generarId, normalizarFecha, normalizarTexto 
 export function vistaDatos(app) {
   const a = app.alumno();
   const guardarDato = (campo, valor) => app.editarAlumno(a.id, (x) => (x.datos[campo] = valor), "Guardado");
+  const faltan = datosQueFaltan(a);
+  const falta = (d) => faltan.includes(d);
 
-  const tarjeta = (nombre, falta, ...control) => el("section", { className: `dato ${falta ? "dato--falta" : ""}` }, el("h2", null, nombre), ...control);
+  const tarjeta = (nombre, enAmarillo, ...control) => el("section", { className: `dato ${enAmarillo ? "dato--falta" : ""}` }, el("h2", null, nombre), ...control);
+
+  // Cómo se muestra y cómo se guarda cada uno; el resto es texto tal cual
+  const especiales = {
+    primeraClase: { mostrar: formatearFecha(a.datos.primeraClase, true), guardar: (x, v) => (x.datos.primeraClase = normalizarFecha(v)) },
+    edad: { mostrar: textoEdad(a.datos), guardar: (x, v) => ponerEdad(x.datos, v) },
+    cumpleanos: { mostrar: a.datos.cumpleanos, guardar: (x, v) => ponerCumpleanos(x.datos, v) },
+    otrosInstrumentos: { mostrar: a.datos.otrosInstrumentos, guardar: (x, v) => (x.datos.otrosInstrumentos = limpiarInstrumentos(v)) }
+  };
   const campoDeTexto = (d) => {
-    const esFecha = d.id === "primeraClase";
-    const valor = a.datos[d.id];
-    return tarjeta(d.nombre, !valor, el("input", {
-      type: "text", className: "dato__campo", "aria-label": d.nombre, "data-foco": d.id, placeholder: `Falta (ej: ${d.ejemplo})`,
-      value: esFecha ? formatearFecha(valor, true) : valor,
-      onChange: (ev) => guardarDato(d.id, esFecha ? normalizarFecha(ev.target.value) : ev.target.value.trim())
+    const { mostrar, guardar } = especiales[d.id] || { mostrar: a.datos[d.id], guardar: (x, v) => (x.datos[d.id] = v.trim()) };
+    return tarjeta(d.nombre, falta(d), el("input", {
+      type: "text", className: "dato__campo", "aria-label": d.nombre, "data-foco": d.id, placeholder: d.pregunta, value: mostrar, autocomplete: "off",
+      onKeydown: irALaSiguiente,
+      onChange: (ev) => app.editarAlumno(a.id, (x) => guardar(x, ev.target.value), "Guardado")
     }));
   };
 
-  const bateria = tarjeta("Batería en casa", !a.datos.bateria,
+  const campoBateria = (d) => tarjeta(d.nombre, falta(d),
     el("div", { className: "dato__opciones" }, [["si", "Sí"], ["no", "No"]].map(([id, texto]) =>
       boton("opcion", texto, () => guardarDato("bateria", a.datos.bateria === id ? "" : id), { "aria-pressed": String(a.datos.bateria === id) })),
-    el("input", {
+    falta(d) ? el("span", { className: "dato__pregunta" }, d.pregunta) : el("input", {
       type: "text", className: "dato__campo dato__campo--chico", "aria-label": "Detalle de la batería", "data-foco": "bateriaDetalle",
-      placeholder: "Detalle", value: a.datos.bateriaDetalle,
+      placeholder: "Detalle", value: a.datos.bateriaDetalle, autocomplete: "off", onKeydown: irALaSiguiente,
       onChange: (ev) => guardarDato("bateriaDetalle", ev.target.value.trim())
     })));
 
@@ -48,12 +58,10 @@ export function vistaDatos(app) {
     onChange: (ev) => app.anotar(a.id, [{ tipo: "moverAlumno", dia: ev.target.value }], "Guardado")
   }));
 
-  const [primeraClase, duracion, , cumpleanos, nivelInicial] = DATOS;
-
   return el("div", { className: "grande" },
     cabezaGrande(app, a, "Datos"),
     el("div", { className: "datos" },
-      nombre, dia, campoDeTexto(primeraClase), campoDeTexto(duracion), bateria, campoDeTexto(cumpleanos), campoDeTexto(nivelInicial)),
+      nombre, dia, DATOS.map((d) => (d.id === "bateria" ? campoBateria(d) : campoDeTexto(d)))),
     el("div", { className: "datos-listas" },
       lista({
         app, a, campo: "pedidos", clave: "titulo", titulo: "Canciones que pidió", className: "bloque bloque--repertorio datos-lista", ejemplo: "Sumar una canción",
@@ -69,6 +77,16 @@ export function vistaDatos(app) {
       boton("boton boton--peligro", "Eliminar alumno", () => app.confirmar(
         `¿Eliminar a ${a.nombre}?`, "Se borra su ficha completa. Si solo dejó de venir, conviene archivarlo: no aparece en la semana, pero no se pierde nada.",
         "Eliminar", () => eliminar(app, a)))));
+}
+
+function irALaSiguiente(ev) {
+  if (ev.key !== "Enter") return;
+  ev.preventDefault();
+  const preguntas = [...document.querySelectorAll(".datos .dato--falta input")].filter((n) => n !== ev.target);
+  const siguiente = preguntas.find((n) => ev.target.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING);
+  // Al salir del campo se guarda solo
+  if (siguiente) siguiente.focus();
+  else ev.target.blur();
 }
 
 function lista({ app, a, campo, clave, titulo, className, ejemplo, crear }) {

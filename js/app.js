@@ -61,7 +61,8 @@ function pintar() {
   const mismaVista = ["vista", "id", "bloque"].every((k) => app.ruta[k] === previa[k]);
   const activo = document.activeElement;
   const foco = pantalla.contains(activo) && activo.dataset.foco;
-  const escrito = foco && "value" in activo ? { value: activo.value, desde: activo.selectionStart, hasta: activo.selectionEnd } : null;
+  // Lo que estaba escribiendo se respeta; si no había tocado el campo, vale lo recién guardado
+  const escrito = foco && "value" in activo && activo.value !== activo.defaultValue ? { value: activo.value, desde: activo.selectionStart, hasta: activo.selectionEnd } : null;
   const alturas = mismaVista ? [...pantalla.querySelectorAll("[data-scroll]")].map((n) => [n.dataset.scroll, n.scrollTop]) : [];
   const altura = mismaVista ? pantalla.scrollTop : 0;
 

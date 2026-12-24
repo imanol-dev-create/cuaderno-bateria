@@ -286,16 +286,17 @@ small { font-size: 0.95em; font-weight: 400; color: var(--gris); }
 .editor__ayuda .pad { min-width: 1.6rem; height: 1.5rem; font-size: 0.9rem; }
 .editor__ayuda .pad:not(:first-child) { margin-left: 0.6rem; }
 
-.datos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); gap: 1.3rem 1.2rem; }
+.datos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: 1.3rem 1.2rem; }
 .dato { display: flex; flex-direction: column; gap: 0.35rem; min-height: 6.6rem; padding: 0.95rem 1.2rem 1rem; border: 3px solid var(--tinta); border-radius: 1.2rem; background: #fff; box-shadow: 0 0.38rem 0 var(--tinta); }
 .dato--falta { border-style: dashed; background: var(--amarillo); box-shadow: none; }
 .dato h2 { font-size: 1.1rem; font-weight: 700; font-stretch: 100%; letter-spacing: 0; color: var(--gris); }
-.dato__campo { width: 100%; min-height: 2.6rem; padding: 0; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent; font-size: 1.65rem; font-weight: 900; outline: 0; }
+.dato__campo { width: 100%; min-height: 2.6rem; padding: 0; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent; font-size: 1.5rem; font-weight: 900; text-overflow: ellipsis; outline: 0; }
 .dato__campo:hover, .dato__campo:focus { border-bottom-color: var(--tinta); }
 .dato__campo::placeholder { font-size: 1.25rem; font-weight: 700; color: #57522f; }
 .dato__campo--chico { min-height: 1.9rem; font-size: 1.15rem; font-weight: 600; }
 .dato__campo--chico::placeholder { font-size: 1.1rem; font-weight: 500; }
-.dato__opciones { display: flex; gap: 0.6rem; }
+.dato__opciones { display: flex; align-items: center; gap: 0.6rem; }
+.dato__pregunta { font-size: 1.15rem; font-weight: 700; color: #57522f; }
 .opcion { min-width: 4.4rem; min-height: 2.4rem; border: 2px solid var(--tinta); border-radius: 0.7rem; background: #fff; font-size: 1.15rem; font-weight: 800; }
 .opcion[aria-pressed="true"] { background: var(--tinta); color: #fff; }
 

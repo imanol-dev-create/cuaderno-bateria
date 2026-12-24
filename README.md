@@ -10,6 +10,7 @@ Está publicada en <https://imanol-dev-create.github.io/cuaderno-bateria/>. No c
 
 - **Dictar:** abrir un alumno, tocar *Dictar*, hablar y tocar *Listo*. Muestra lo que entendió y recién guarda al tocar *Guardar*. También se puede escribir.
 - **Preguntar** en la misma barra: «¿quiénes tocan Flaca?», «¿cuántos alumnos tengo los jueves?». No guarda nada.
+- **Datos:** lo que todavía no se sabe de un alumno está en amarillo, con la pregunta para hacerle. Con *Enter* se pasa a la siguiente.
 - **Corregir a mano:** tocar el título de una columna la abre en grande, y ahí está *Editar*.
 - **Los números** abren ese ejercicio en el Método. Con borde punteado: todavía no sale.
 - **Cambiar a alguien de día**, o pasarlo a esporádico: en *Todos los alumnos*, arrastrarlo o tocar las flechitas.
@@ -41,6 +42,7 @@ La clave se consigue en [Google AI Studio](https://aistudio.google.com/apikey) (
 - **El alumno queda fijo al mandar lo dictado.** Se guarda en ese, aunque después se abra otro. Al guardar se calcula de nuevo sobre los datos de ese momento.
 - **"Sin ver" es una marca como las demás:** manda la más cercana al ejercicio (número, después frase, después módulo).
 - **Anotar y contestar son dos consultas separadas** (`interpretar` y `responder` en `js/ia.js`). La primera solo avisa que es una pregunta; así, lo que se cambie para contestar no afecta lo que se anota.
+- **Edad y cumpleaños son un solo dato** (`ponerEdad` y `ponerCumpleanos` en `js/ficha.js`): con el día y la edad sale el año, y la edad se calcula siempre a la fecha de hoy.
 - **Privacidad:** al anotar, a Google van lo dictado, el nombre de pila y el día de los alumnos, y las canciones del que está abierto (`construirContexto`). Al preguntar, todo lo que dicen las fichas (`describirFichas`), menos **apellidos y cumpleaños, que no salen nunca**: en su lugar va una marca, y `completarMarcas` pone el dato cuando vuelve la respuesta.
 - **Nada personal en este repositorio, que es público.** `.gitignore` frena los `.json`, pero no si se arrastran en la web de GitHub: nunca subir un backup.
 - **Convive con el Método en la misma dirección:** base propia (`cuaderno_bateria`), claves con prefijo `cuaderno_` y nunca `localStorage.clear()`.
