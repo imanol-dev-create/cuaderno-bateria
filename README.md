@@ -17,6 +17,7 @@ Está publicada en <https://imanol-dev-create.github.io/cuaderno-bateria/>. No c
 - **Cambiar a alguien de día**, o pasarlo a esporádico: en *Todos los alumnos*, arrastrarlo o tocar las flechitas.
 - **Cumpleaños:** si un alumno cumple esa semana, lo dice abajo de su nombre en *Todos los alumnos*.
 - **Backup:** las fichas viven solo en ese navegador. El backup es un archivo con todo; acepta también los de la versión anterior.
+- **Como un programa más:** en Edge, menú `···`, *Más herramientas*, *Aplicaciones*, *Instalar este sitio como una aplicación*. Son las mismas fichas que en el navegador.
 
 La clave se consigue en [Google AI Studio](https://aistudio.google.com/apikey) (sin tarjeta) y se pega en *Ajustes*.
 
@@ -25,6 +26,7 @@ La clave se consigue en [Google AI Studio](https://aistudio.google.com/apikey) (
 | Archivo | Qué hace |
 | --- | --- |
 | `index.html` | La página, el logo y la lista de archivos que se refrescan al abrir |
+| `manifest.webmanifest`, `iconos/` | El nombre y el ícono con que queda instalada en la computadora |
 | `css/styles.css` | Todo lo visual. Un color por bloque: repertorio rosado, breaks amarillo |
 | `data/reglas-ia.js` | Modelos de Google y las instrucciones de las tres tareas de la IA |
 | `data/metodo-etapas.js` | Los 32 módulos y 675 ejercicios del Método |

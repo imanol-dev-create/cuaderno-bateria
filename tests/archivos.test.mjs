@@ -21,3 +21,12 @@ test("lo dictado nunca se interpreta como HTML, y no se borra lo del Método", (
 test("no hay claves de Google en el repositorio", () => {
   for (const ruta of [...codigo, "index.html", "README.md"]) assert.doesNotMatch(leer(ruta), /AIza[0-9A-Za-z_-]{20,}/, ruta);
 });
+
+test("se puede instalar con su ícono: los archivos existen y miden lo que dicen", () => {
+  const { icons } = JSON.parse(leer("manifest.webmanifest"));
+  for (const { src, sizes } of icons) {
+    const png = readFileSync(new URL(src, raiz));
+    assert.equal(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, sizes, src);
+  }
+  for (const [, ruta] of leer("index.html").matchAll(/<link [^>]*href="([^"]+)"/g)) leer(ruta);
+});
