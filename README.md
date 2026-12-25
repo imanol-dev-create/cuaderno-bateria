@@ -26,7 +26,7 @@ La clave se consigue en [Google AI Studio](https://aistudio.google.com/apikey) (
 | Archivo | Qué hace |
 | --- | --- |
 | `index.html` | La página, el logo y la lista de archivos que se refrescan al abrir |
-| `manifest.webmanifest`, `iconos/` | El nombre y el ícono con que queda instalada en la computadora |
+| `manifest.webmanifest`, `iconos/` | El nombre y el ícono con que queda instalada. Si cambia el ícono, archivos con otro nombre y subir el `?2` en `index.html`: si no, se instala con el viejo |
 | `css/styles.css` | Todo lo visual. Un color por bloque: repertorio rosado, breaks amarillo |
 | `data/reglas-ia.js` | Modelos de Google y las instrucciones de las tres tareas de la IA |
 | `data/metodo-etapas.js` | Los 32 módulos y 675 ejercicios del Método |
