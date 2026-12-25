@@ -1,11 +1,11 @@
-// El botón "Preguntar": contesta sobre las fichas. No anota ni cambia nada.
+// El botón "Preguntar": contesta sobre las fichas y explica cómo se hace cada cosa. No anota ni cambia nada.
 
 import { microfonoPara } from "./dictado.js";
 import { responder } from "./ia.js";
 import { leerLS, LS_KEYS } from "./storage.js";
 import { boton, el } from "./utils.js";
 
-const EJEMPLOS = ["¿Cuántos alumnos tengo los jueves?", "¿Quiénes tocan Flaca?", "¿Quién es el próximo que cumple años?"];
+const EJEMPLOS = ["¿Cuántos alumnos tengo los jueves?", "¿Quiénes tocan Flaca?", "¿Quién es el próximo que cumple años?", "¿Cómo paso a un alumno a otro día?"];
 
 export function abrirPreguntas(app) {
   const previas = [];
@@ -13,7 +13,7 @@ export function abrirPreguntas(app) {
     campo.value = t;
     preguntar();
   })));
-  const campo = el("input", { type: "text", className: "campo", placeholder: "Preguntá algo de tus alumnos", "aria-label": "Tu pregunta", "data-primero": true, autocomplete: "off" });
+  const campo = el("input", { type: "text", className: "campo", placeholder: "Preguntá algo de tus alumnos o de la app", "aria-label": "Tu pregunta", "data-primero": true, autocomplete: "off" });
   const micro = microfonoPara(campo, (mensaje) => respuestas.append(el("p", null, mensaje)));
   const enviar = el("button", { type: "submit", className: "boton boton--listo" }, "Preguntar");
 

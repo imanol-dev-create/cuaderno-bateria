@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { construirPromptPreguntas, GUIA_DE_LA_APP } from "../data/reglas-ia.js";
 import { completarAlumno, crearExtra, marcarMetodo, prepararCambio } from "../js/ficha.js";
 import { describirFichas } from "../js/ia.js";
 import { leerCumpleanos, minutosDe } from "../js/utils.js";
@@ -85,4 +87,14 @@ test("edades e instrumentos", () => {
   const t = describirFichas({ estado: { alumnos: [a], marcas: [] }, alumnoActivoId: "x" });
   assert.ok(t.includes("Edades, del más chico al más grande: 1 (Teo Paz (lunes) 13 años)"));
   assert.ok(t.includes("Tocan otro instrumento: 1 (Teo Paz (lunes) Guitarra)"));
+});
+
+test("lo que explica de la app nombra botones que existen", () => {
+  const carpeta = new URL("../js/", import.meta.url);
+  const codigo = readdirSync(carpeta).map((archivo) => readFileSync(new URL(archivo, carpeta), "utf8")).join("\n");
+  const nombres = new Set([...GUIA_DE_LA_APP.matchAll(/«([^»]+)»/g)].map((m) => m[1]));
+  assert.ok(nombres.size > 20);
+  for (const nombre of nombres) assert.ok(codigo.includes(`"${nombre}`) || codigo.includes(`\`${nombre}`), `No hay nada que se llame «${nombre}»`);
+  const instrucciones = construirPromptPreguntas("METODO", "FICHAS");
+  for (const parte of [GUIA_DE_LA_APP, "METODO", "FICHAS"]) assert.ok(instrucciones.includes(parte));
 });

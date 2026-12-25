@@ -11,7 +11,7 @@ Está publicada en <https://imanol-dev-create.github.io/cuaderno-bateria/>. No c
 - **Marcar lo que sabe:** el Método completo para tildar, con los mismos bloques y números. Un clic: lo sabe. Dos: todavía no le sale. Tres: se borra. *Todo* marca un bloque o una frase entera. Se guarda solo.
 - **Canciones:** escribir, pegar o dictar una o muchas. Corrige los nombres mal escritos; si son varias, las muestra para revisar antes de sumarlas.
 - **Datos:** lo que todavía no se sabe de un alumno está en amarillo, con la pregunta para hacerle. Las fechas llevan solo números y saltan solas del día al mes y al año; duración, batería y nivel son botones. Con *Enter* se pasa a lo próximo que falta, o se cuenta todo junto arriba y se completan solos.
-- **Preguntar:** «¿quiénes tocan Flaca?», «¿cuántos alumnos tengo los jueves?». No guarda nada.
+- **Preguntar:** «¿quiénes tocan Flaca?», «¿cuántos alumnos tengo los jueves?», «¿cómo paso a un alumno a otro día?». No guarda nada: si se le pide un cambio, explica cómo hacerlo.
 - **Ver en grande:** tocar el título de una columna.
 - **Los números** abren ese ejercicio en el Método. Con borde punteado: todavía no sale.
 - **Cambiar a alguien de día**, o pasarlo a esporádico: en *Todos los alumnos*, arrastrarlo o tocar las flechitas.
@@ -49,6 +49,7 @@ La clave se consigue en [Google AI Studio](https://aistudio.google.com/apikey) (
   - *Pasó a otro bloque:* quien tenía el bloque viejo con "Todo" pierde esa marca. Hay que pasarla.
   - *Bombo en semis y Tambor en semis:* ahí el ID sale del lugar (`bombo-f5r3` es frase 5, ritmo 3). Si cambia el orden, hay que mudar las marcas.
 - **"Sin ver" es una marca como las demás:** manda la más cercana al ejercicio (número, después frase, después módulo).
+- **Si cambia un botón o una pantalla, hay que cambiar `GUIA_DE_LA_APP`** (`data/reglas-ia.js`): es lo que *Preguntar* sabe de cómo se usa la app. Una prueba avisa si nombra un botón que ya no existe.
 - **Dos modelos, los dos gratis** (`MODELOS` en `data/reglas-ia.js`): para canciones y datos se prueba primero el más inteligente y, si no contesta o se quedó sin cupo, sigue solo con el liviano. Las preguntas van siempre al liviano. Si Google les cambia el nombre, se cambia ahí.
 - **Las canciones conocidas se corrigen sin IA** (`identificarCancion`): compara contra el catálogo y los repertorios, y aguanta errores de letras. A Google va solo lo que no se reconoce. Sin clave o sin internet, igual se pueden sumar.
 - **Donde hay pocas respuestas posibles, botones** (`OPCIONES` en `js/ficha.js`), y las fechas con `campoDeFecha` (`js/ui-fecha.js`), nunca texto libre: lo que no se entiende se guarda mal y nadie se entera.
