@@ -3,10 +3,9 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { FIGURAS } from "../data/figuras.js";
 import { METODO_DATA } from "../data/metodo-etapas.js";
-import { activos } from "../js/metodo-helper.js";
 
 const raiz = new URL("../", import.meta.url);
-const TITULOS_DE = { "En el 4": 1, "Desde el 3": 2, "Compás entero": 4 }; // Cuántos pulsos ocupa cada grupo
+const DURAN = { "En el 4": 1, "Desde el 3": 2, "Compás entero": 4 }; // Cuántos pulsos ocupa cada grupo de Seisillos
 const leer = (ruta) => readFileSync(new URL(ruta, raiz), "utf8");
 const codigo = ["css", "data", "js"].flatMap((c) => readdirSync(new URL(`${c}/`, raiz)).map((f) => `${c}/${f}`));
 
@@ -35,17 +34,27 @@ test("se puede instalar con su ícono: los archivos existen y miden lo que dicen
   for (const [, ruta] of leer("index.html").matchAll(/<link [^>]*href="([^"]+)"/g)) leer(ruta);
 });
 
-test("cada break tiene su figura, y son las mismas manos que golpes", () => {
+test("cada break tiene su figura, dura lo que dice y son las mismas manos que golpes", () => {
   const breaks = METODO_DATA.modulos.filter((m) => m.categoria === "Fills");
-  assert.deepEqual(breaks.flatMap((m) => activos(m.items).map((it) => it.ref)).filter((ref) => !FIGURAS[ref]), []);
-  for (const m of breaks) for (const it of m.items) {
+  const todos = breaks.flatMap((m) => (m.items || m.grupos.flatMap((g) => g.items)).map((it) => [m, it]));
+  assert.deepEqual(Object.keys(FIGURAS), todos.map(([, it]) => it.ref));
+  for (const [m, it] of todos) {
     const { golpes, bombo, manos, seisillos } = FIGURAS[it.ref];
-    const grupo = m.bloques.find((b) => it.n >= b.desde && it.n <= b.hasta).nombre;
     const pulsos = golpes.length / (seisillos ? 6 : 4);
+    const grupo = m.bloques?.find((b) => it.n >= b.desde && it.n <= b.hasta).nombre;
+    const dice = Number(it.nombre.match(/^(\d) tiempos?/)?.[1]) || DURAN[grupo];
     assert.equal(Boolean(seisillos), m.id === "seisillos", it.ref);
     assert.ok([1, 2, 4].includes(pulsos) && bombo.length === golpes.length && manos.length === golpes.length, it.ref);
-    if (TITULOS_DE[grupo]) assert.equal(pulsos, TITULOS_DE[grupo], `${it.ref}, ${grupo}`);
+    if (dice) assert.equal(pulsos, dice, `${it.ref}, ${it.nombre}`);
     assert.match(golpes + bombo + manos, /^[ts12cbDI.]+$/);
     [...golpes].forEach((g, i) => assert.equal(g === ".", manos[i] === ".", `${it.ref}, lugar ${i + 1}`));
+  }
+});
+
+test("la figura que se ve en cada botón de Fills es la de un pulso, y aparece en todos sus ritmos", () => {
+  for (const g of METODO_DATA.modulos.find((m) => m.id === "fills").grupos) {
+    const dibujo = (ref) => FIGURAS[ref].golpes.replace(/[^.]/g, "x").replace(/\./g, "-");
+    assert.equal(dibujo(g.items[0].ref), g.patron, g.nombre);
+    for (const it of g.items) assert.ok(dibujo(it.ref).match(/.{4}/g).includes(g.patron), `${g.nombre}, ${it.n}`);
   }
 });

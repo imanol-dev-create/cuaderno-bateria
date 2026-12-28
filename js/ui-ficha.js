@@ -2,7 +2,7 @@
 
 import { BLOQUES, datosQueFaltan, detalleCancion, marcasDeAlumno, NIVELES, nombrarLoQueFalta, textoBateria, textoEdad } from "./ficha.js";
 import { figuraDe } from "./figura.js";
-import { bloqueDeModulo, modulosById, urlMetodoParaRef, vistoDelModulo } from "./metodo-helper.js";
+import { bloqueDeModulo, itemsByRef, modulosById, urlMetodoParaRef, vistoDelModulo } from "./metodo-helper.js";
 import { avisoRetirados, logo } from "./ui-alumnos.js";
 import { repertorioGrande } from "./ui-canciones.js";
 import { boton, el, enumerar, formatearFecha, nombreDiaPorId, partirFecha } from "./utils.js";
@@ -146,9 +146,9 @@ function aclaracion(v) {
 }
 
 /** Los números de un módulo o de una frase: con su nombre al lado (y en grande, su figura), o sueltos y con las aclaraciones abajo. */
-function numeros(vistos, conNombres, mod, entero) {
+function numeros(vistos, conNombres, entero) {
   if (conNombres && vistos.some((v) => v.nombre)) {
-    const detalle = (v) => mod.items.find((it) => it.ref === v.ref)?.detalle || "";
+    const detalle = (v) => itemsByRef.get(v.ref).detalle || "";
     const figura = (v) => entero && figuraDe(v.ref);
     return juntarIguales(vistos, (v) => [v.nombre, detalle(v), aclaracion(v), figura(v) && v.ref].join("|")).map((g) =>
       el("div", { className: "fila" },
@@ -175,8 +175,9 @@ function tarjetaModulo(v, { conNombres, entero = false }) {
   const mostrar = (x, tieneInsignia) => (tieneInsignia && !entero ? x.vistos.filter(aclaracion) : x.vistos);
   let cuerpo;
   if (v.grupos && !(v.completo && !entero && !v.vistos.some(aclaracion))) {
-    // En la ficha, si hay varias frases enteras van juntas en una fila: ahí cada número es una frase
-    let enteras = entero ? [] : v.grupos.filter((g) => g.completo && !g.nota && !g.vistos.some(aclaracion));
+    // En la ficha, si hay varias frases enteras van juntas en una fila: ahí cada número es una frase. Las figuras no: se ven por el dibujo
+    const figuras = v.mod.unidadGrupo === "figura";
+    let enteras = entero || figuras ? [] : v.grupos.filter((g) => g.completo && !g.nota && !g.vistos.some(aclaracion));
     if (enteras.length < 3) enteras = [];
     const resto = v.grupos.filter((g) => !enteras.includes(g));
     cuerpo = [
@@ -186,14 +187,15 @@ function tarjetaModulo(v, { conNombres, entero = false }) {
       ...resto.map((g) => {
         const suya = insigniaDe(g);
         const lista = mostrar(g, suya);
-        return el("div", { className: "frase" },
+        return el("div", { className: `frase ${figuras && !entero ? "frase--figura" : ""}` },
+          figuras && !entero && figuraDe(g.grupo.items[0].ref, { manos: false }),
           el("strong", null, g.grupo.nombre), suya && el("span", { className: "insignia" }, suya), g.nota && el("small", null, `(${g.nota})`),
-          lista.length > 0 && numeros(lista, conNombres, v.mod, entero));
+          lista.length > 0 && numeros(lista, conNombres && (entero || !figuras), entero));
       })
     ];
   } else {
     const lista = v.grupos ? [] : mostrar(v, insignia);
-    cuerpo = lista.length > 0 && numeros(lista, conNombres, v.mod, entero);
+    cuerpo = lista.length > 0 && numeros(lista, conNombres, entero);
   }
   return el("article", { className: "tarjeta modulo" },
     cabezaModulo(v.mod, insignia), cuerpo, v.nota && el("p", { className: "modulo__nota" }, `(${v.nota})`));

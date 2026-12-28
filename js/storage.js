@@ -2,12 +2,12 @@
 // Convivencia con el Método, que está en la misma dirección: base propia, claves de localStorage
 // con prefijo `cuaderno_` y NUNCA `localStorage.clear()`.
 
-import { completarAlumno, migrarDesdeV1 } from "./ficha.js";
+import { completarAlumno, migrarDesdeV1, separarFills } from "./ficha.js";
 import { ahoraLocalISO, generarId, hoyLocal } from "./utils.js";
 
 const DB_NAME = "cuaderno_bateria";
-const DB_VERSION = 2;
-export const SCHEMA_VERSION = 2; // Versión del formato de los backups
+const DB_VERSION = 3;
+export const SCHEMA_VERSION = 3; // Versión del formato de los backups
 const STORES = ["alumnos", "marcas"];
 
 export const LS_KEYS = {
@@ -75,7 +75,7 @@ function abrirDB() {
       const db = req.result;
       if (!db.objectStoreNames.contains("alumnos")) db.createObjectStore("alumnos", { keyPath: "id" });
       if (!db.objectStoreNames.contains("marcas")) db.createObjectStore("marcas", { keyPath: "key" });
-      if (ev.oldVersion === 1) convertirBaseV1(req.transaction);
+      if (ev.oldVersion > 0) convertirBase(req.transaction, ev.oldVersion);
     };
     req.onsuccess = () => {
       dbInstance = req.result;
@@ -90,12 +90,14 @@ function abrirDB() {
   });
 }
 
-/** Las listas viejas (clases, fotos...) quedan guardadas sin usarse, por si hiciera falta volver atrás. */
-async function convertirBaseV1(tx) {
+/** Las listas de la versión 1 (clases, fotos...) quedan guardadas sin usarse, por si hiciera falta volver atrás. */
+async function convertirBase(tx, version) {
   try {
-    const nombres = ["alumnos", "clases", "marcas", "canciones", "pedidos"];
+    const nombres = version === 1 ? ["alumnos", "clases", "marcas", "canciones", "pedidos"] : STORES;
     const listas = await Promise.all(nombres.map((n) => pedir(tx.objectStore(n).getAll())));
-    const nuevo = migrarDesdeV1(Object.fromEntries(nombres.map((n, i) => [n, listas[i]])));
+    const datos = Object.fromEntries(nombres.map((n, i) => [n, listas[i]]));
+    const nuevo = separarFills(version === 1 ? migrarDesdeV1(datos) : datos);
+    tx.objectStore("marcas").clear();
     for (const store of STORES) for (const registro of nuevo[store]) tx.objectStore(store).put(registro);
   } catch {
     tx.abort();
@@ -185,7 +187,7 @@ function buscarRegistroRoto(datos) {
   return null;
 }
 
-/** Revisa el archivo entero sin tocar nada. Acepta también los backups de la versión 1. */
+/** Revisa el archivo entero sin tocar nada. Acepta también los backups de las versiones anteriores. */
 export function validarBackup(textoJson, actual) {
   const error = (mensaje) => ({ ok: false, error: mensaje });
   let data;
@@ -212,6 +214,7 @@ export function validarBackup(textoJson, actual) {
   if (datos.alumnos.length === 0 && actual.alumnos.length > 0) {
     return error("El backup no tiene ningún alumno: restaurarlo borraría los que tenés cargados.");
   }
+  if (data.schemaVersion < 3) datos = separarFills(datos);
   return { ok: true, datos, exportadoEn: data.exportadoEn || "" };
 }
 

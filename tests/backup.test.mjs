@@ -5,7 +5,7 @@ import { completarAlumno, crearMarca } from "../js/ficha.js";
 
 const juana = completarAlumno({ id: "juana", nombre: "Juana", dia: "jue", repertorio: [{ id: "1", titulo: "Flaca" }] });
 const marca = crearMarca("juana", "modulo-inicial", "bien");
-const backup = (extra = {}) => JSON.stringify({ formato: "cuaderno-bateria", schemaVersion: 2, exportadoEn: "2026-12-24T10:00:00-03:00", alumnos: [juana], marcas: [marca], ...extra });
+const backup = (extra = {}) => JSON.stringify({ formato: "cuaderno-bateria", schemaVersion: 3, exportadoEn: "2026-12-24T10:00:00-03:00", alumnos: [juana], marcas: [marca], ...extra });
 const vacio = { alumnos: [], marcas: [] };
 const conDatos = { alumnos: [juana], marcas: [] };
 
@@ -24,6 +24,14 @@ test("un backup de la versión 1 se convierte", () => {
   const res = validarBackup(JSON.stringify(v1), conDatos);
   assert.equal(res.ok, true);
   assert.equal(res.datos.alumnos[0].repertorio[0].titulo, "Flaca");
+});
+
+test("un backup de cuando Fills era una lista de 46 se pasa al orden nuevo", () => {
+  const conFills = [marca, crearMarca("juana", "modulo-fills", "bien")];
+  const refs = (schemaVersion) => validarBackup(backup({ schemaVersion, marcas: conFills }), conDatos).datos.marcas.map((m) => m.ref);
+  assert.equal(refs(2).length, 47);
+  assert.ok(!refs(2).includes("modulo-fills") && refs(2).includes("r1129"));
+  assert.deepEqual(refs(3), ["modulo-inicial", "modulo-fills"]); // El de hoy no se toca
 });
 
 test("los archivos rotos se rechazan con una explicación", () => {

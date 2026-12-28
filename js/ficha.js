@@ -1,7 +1,7 @@
 // La ficha del alumno: qué datos tiene y cómo se modifican (SIN pantalla, se prueba con `node --test`).
 
 import { CATALOGO_SEMILLA } from "../data/catalogo-canciones.js";
-import { obtenerEstadoHeredado, resolverAccionMetodo, retiradosDelMetodo } from "./metodo-helper.js";
+import { itemsByRef, obtenerEstadoHeredado, refsInternasDeModulo, resolverAccionMetodo, retiradosDelMetodo } from "./metodo-helper.js";
 import {
   ahoraLocalISO,
   anioDeNacimiento,
@@ -439,6 +439,26 @@ export function sacarRetirados(estado, alumnoIds) {
 
 export function crearExtra(alumnoId, titulo, bloque) {
   return crearMarca(alumnoId, `extra-${generarId().slice(0, 8)}`, "bien", "", { titulo, bloque });
+}
+
+// ---------- Versión 2 (Fills era una lista de 46) ----------
+
+/**
+ * Quien tenía Fills entero con "Todo" queda con esos 46 marcados uno por uno. Así no aparecen como sabidos
+ * los que el Método sumó el 28/12/2026, ni se pierden los que pasaron a Más fills. Lo marcado de a uno no se toca.
+ */
+export function separarFills({ alumnos, marcas }) {
+  const deAntes = ["fills", "mas-fills"].flatMap(refsInternasDeModulo).filter((ref) => itemsByRef.has(ref) && !itemsByRef.get(ref).desde);
+  const enteras = marcas.filter((m) => m.ref === "modulo-fills");
+  const yaTiene = new Set(marcas.map((m) => m.key));
+  const sueltas = enteras.flatMap((m) => deAntes
+    .map((ref) => ({ ...crearMarca(m.alumnoId, ref, m.estado), fecha: m.fecha }))
+    .filter((nueva) => !yaTiene.has(nueva.key)));
+  const notas = new Map(enteras.filter((m) => m.nota).map((m) => [m.alumnoId, m.nota]));
+  return {
+    alumnos: alumnos.map((a) => (notas.has(a.id) && !a.aclaraciones?.fills ? { ...a, aclaraciones: { ...a.aclaraciones, fills: notas.get(a.id) } } : a)),
+    marcas: [...marcas.filter((m) => !enteras.includes(m)), ...sueltas]
+  };
 }
 
 // ---------- Versión 1 (clase por clase) ----------

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   cambiarDeDia, completarAlumno, completarDatos, crearMarca, cumpleDeLaSemana, datosQueFaltan, edadDe, elegirOpcion, identificarCancion, limpiarInstrumentos, marcarMetodo, marcasDeAlumno,
-  migrarDesdeV1, nombrarLoQueFalta, partirLista, ponerBateria, ponerCumpleanos, ponerEdad, prepararCambio, sacarRetirados, sugerirCanciones, sumarCancion, textoBateria
+  migrarDesdeV1, nombrarLoQueFalta, partirLista, ponerBateria, ponerCumpleanos, ponerEdad, prepararCambio, sacarRetirados, separarFills, sugerirCanciones, sumarCancion, textoBateria
 } from "../js/ficha.js";
 import { bloqueDeModulo, itemsByRef, modulosById, retiradosDelMetodo, vistoDelModulo } from "../js/metodo-helper.js";
 import { formatearFecha, leerCumpleanos, normalizarFecha } from "../js/utils.js";
@@ -57,9 +57,36 @@ test("marcar: frases, bloques de adentro y borrar todo", () => {
 });
 
 test("marcar todo no borra las aclaraciones de cada número", () => {
-  const e = marcar([{ modulo: "fills", numeros: [8], nota: "semicorcheas constantes" }, { modulo: "fills", numeros: [9], estado: "proceso", nota: "le cuesta" }, { modulo: "fills", alcance: "modulo" }]);
-  assert.equal(ver(e, "fills").completo, true);
-  assert.deepEqual(ver(e, "fills").vistos.filter((v) => v.nota).map((v) => [v.n, v.estado, v.nota]), [[8, "bien", "semicorcheas constantes"], [9, "bien", "le cuesta"]]);
+  const e = marcar([{ modulo: "mas-fills", numeros: [8], nota: "semicorcheas constantes" }, { modulo: "mas-fills", numeros: [9], estado: "proceso", nota: "le cuesta" }, { modulo: "mas-fills", alcance: "modulo" }]);
+  assert.equal(ver(e, "mas-fills").completo, true);
+  assert.deepEqual(ver(e, "mas-fills").vistos.filter((v) => v.nota).map((v) => [v.n, v.estado, v.nota]), [[8, "bien", "semicorcheas constantes"], [9, "bien", "le cuesta"]]);
+});
+
+test("marcar: en Fills, los números arrancan de nuevo en cada figura", () => {
+  const e = marcar([{ modulo: "fills", alcance: "grupo", grupo: 2 }, { modulo: "fills", grupo: 3, numeros: [1, 13], estado: "proceso" }]);
+  assert.deepEqual(ver(e, "fills").grupos.map((g) => [g.grupo.nombre, g.completo, g.vistos.map((v) => v.ref)]).slice(1), [["Cuatro semis", false, ["r1102", "r1519"]]]);
+  assert.equal(ver(e, "fills").grupos[0].completo, true);
+  assert.equal(ver(marcar([{ modulo: "fills", alcance: "grupo", grupo: 2, estado: "nada" }], e), "fills").vistos.length, 2);
+});
+
+test("Fills de antes: quien tenía los 46 los conserva, y no aparece ninguno de los nuevos", () => {
+  const vieja = (ref, estado, extra) => ({ ...crearMarca("juana", ref, estado), fecha: "2026-12-28", ...extra });
+  const antes = {
+    alumnos: [alumno()],
+    marcas: [vieja("modulo-fills", "bien", { nota: "despacio" }), vieja("r1109", "proceso", { nota: "le cuesta" }), vieja("r1129", "nada"), vieja("modulo-shuffle", "bien")]
+  };
+  const e = separarFills(antes);
+  const vistos = ["fills", "mas-fills"].flatMap((m) => ver(e, m).vistos);
+  assert.equal(vistos.length, 45); // Los 46 menos el que estaba sin ver
+  assert.deepEqual(vistos.filter((v) => itemsByRef.get(v.ref).desde), []);
+  assert.deepEqual(vistos.filter((v) => v.estado !== "bien").map((v) => [v.ref, v.nota]), [["r1109", "le cuesta"]]);
+  assert.equal(e.alumnos[0].aclaraciones.fills, "despacio");
+  assert.equal(ver(e, "shuffle").completo, true);
+  assert.equal(new Set(e.marcas.map((m) => m.key)).size, e.marcas.length);
+
+  // Sin "Todo", lo marcado de a uno queda igual
+  const sueltas = { alumnos: [alumno()], marcas: [vieja("r1101", "bien"), vieja("r1104", "bien")] };
+  assert.deepEqual(separarFills(sueltas), sueltas);
 });
 
 test("un ejercicio que se agrega al Método después no queda marcado solo", () => {
@@ -166,7 +193,7 @@ test("cambiar de día: queda último en el nuevo", () => {
 test("cada módulo cae en una columna", () => {
   const cuenta = {};
   for (const m of modulosById.values()) cuenta[bloqueDeModulo(m)] = (cuenta[bloqueDeModulo(m)] || 0) + 1;
-  assert.deepEqual(cuenta, { ritmos: 16, breaks: 2, estilos: 7, tecnica: 7 });
+  assert.deepEqual(cuenta, { ritmos: 16, breaks: 3, estilos: 7, tecnica: 7 });
 });
 
 test("batería: acústica o electrónica, y el detalle no se pierde", () => {

@@ -15,14 +15,15 @@ const svg = (tag, attrs, ...hijos) => {
 
 const hechas = new Map(); // Cada figura se arma una sola vez
 
-/** El dibujo de ese ejercicio, o null si no tiene. */
-export function figuraDe(ref) {
+/** El dibujo de ese ejercicio, o null si no tiene. En chiquito va sin las manos, que no se leerían. */
+export function figuraDe(ref, { manos = true } = {}) {
   if (!FIGURAS[ref]) return null;
-  if (!hechas.has(ref)) hechas.set(ref, dibujar(FIGURAS[ref]));
-  return hechas.get(ref).cloneNode(true);
+  const clave = `${ref} ${manos}`;
+  if (!hechas.has(clave)) hechas.set(clave, dibujar(FIGURAS[ref], manos));
+  return hechas.get(clave).cloneNode(true);
 }
 
-function dibujar({ golpes, bombo, manos, seisillos }) {
+function dibujar({ golpes, bombo, manos, seisillos }, conManos) {
   const porPulso = seisillos ? 6 : 4;
   const paso = seisillos ? 16 : 18;
   const pulsos = golpes.length / porPulso;
@@ -43,11 +44,11 @@ function dibujar({ golpes, bombo, manos, seisillos }) {
     partes.push(svg("path", { class: "figura__plica", d: `M${x(i)} ${Y.barra - 1.8}V${conBombo ? Y.bombo : Y.tambor}` }));
     if (tambor) partes.push(dibujoDeTambor(tambor, x(i)));
     if (conBombo) partes.push(svg("g", { class: "figura__bombo", transform: `translate(${x(i)} ${Y.bombo})` }, svg("circle", { r: 7.6 }), svg("circle", { r: 3 })));
-    if (manos[i] !== ".") partes.push(svg("text", { x: x(i), y: yManos }, manos[i]));
+    if (conManos && manos[i] !== ".") partes.push(svg("text", { x: x(i), y: yManos }, manos[i]));
   }
 
   const ancho = x(golpes.length - 1) + 9;
-  const alto = yManos + 5;
+  const alto = conManos || bombo.includes("b") ? yManos + 5 : 44;
   return svg("svg", { class: "figura", viewBox: `0 0 ${ancho} ${alto}`, width: `${ancho / 15.2}rem`, height: `${alto / 15.2}rem`, "aria-hidden": "true" }, ...partes);
 }
 

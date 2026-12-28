@@ -334,7 +334,11 @@ export function generarResumenParaIA() {
     const pref = mod.num ? `Etapa ${mod.num}` : mod.categoria;
     const aliases = (mod.alias || []).join(", ");
     if (mod.tipo === "grupos") {
-      lineas.push(`- id="${mod.id}" | ${pref}: ${mod.nombre} | ${mod.grupos.length} ${mod.unidadGrupo}s × 8 ${mod.unidad}s (1..8) | alias: ${aliases}`);
+      const deGrupo = (g) => {
+        const nombres = activos(g.items).filter((i) => i.nombre).map((i) => `${i.n}=${i.nombre}`).join("; ");
+        return `${g.n}:${g.nombre}(1..${activos(g.items).length})${nombres && ` [${nombres}]`}`;
+      };
+      lineas.push(`- id="${mod.id}" | ${pref}: ${mod.nombre} | ${mod.grupos.length} ${mod.unidadGrupo}s con sus ${mod.unidad}s: ${mod.grupos.map(deGrupo).join(", ")} | alias: ${aliases}`);
     } else {
       const bloquesTxt = mod.bloques
         ? " | bloques: " + mod.bloques.map((b, idx) => `${idx + 1}:${b.nombre}(${b.desde}-${b.hasta})`).join(", ")
