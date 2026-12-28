@@ -8,7 +8,7 @@ Está publicada en <https://imanol-dev-create.github.io/cuaderno-bateria/>. No c
 
 ## Cómo se usa
 
-- **Marcar lo que sabe:** el Método completo para tildar, con los mismos bloques y números. Un clic: lo sabe. Dos: todavía no le sale. Tres: se borra. *Todo* marca un bloque o una frase entera. Se guarda solo. En Breaks, cada botón muestra la figura, con los colores del Método, y Fills va como allá: arriba las 10 figuras y, al tocar una, sus ritmos.
+- **Marcar lo que sabe:** el Método completo para tildar, con los mismos bloques y números. Un clic: lo sabe. Dos: lo vimos, pero todavía no le sale. Tres: se borra. *Todo* marca un bloque o una frase entera. Se guarda solo. En Breaks, cada botón muestra la figura, con los colores del Método, y Fills va como allá: arriba las 10 figuras y, al tocar una, sus ritmos.
 - **Canciones:** escribir, pegar o dictar una o muchas. Corrige los nombres mal escritos; si son varias, las muestra para revisar antes de sumarlas.
 - **Datos:** lo que todavía no se sabe de un alumno está en amarillo, con la pregunta para hacerle. Las fechas llevan solo números y saltan solas del día al mes y al año; duración, batería y nivel son botones. Con *Enter* se pasa a lo próximo que falta, o se cuenta todo junto arriba y se completan solos.
 - **Preguntar:** «¿quiénes tocan Flaca?», «¿cuántos alumnos tengo los jueves?», «¿cómo paso a un alumno a otro día?». No guarda nada: si se le pide un cambio, explica cómo hacerlo.

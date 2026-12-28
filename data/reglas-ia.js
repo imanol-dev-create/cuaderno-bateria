@@ -70,7 +70,7 @@ export const GUIA_DE_LA_APP = `- Agregar un alumno: en la pantalla de todos los 
 - Cambiar a alguien de día: en la pantalla de todos los alumnos, arrastrarlo a la columna del otro día, o pasar el mouse por su nombre y tocar las flechitas. También desde su ficha, en «Datos», en el casillero «Día».
 - Alguien sin día fijo: es lo mismo, pasándolo a «Esporádicos».
 - Abrir una ficha: tocar el nombre del alumno. Para volver, «Todos los alumnos».
-- Anotar ritmos, breaks, estilos o técnica: en su ficha, «Marcar lo que sabe», elegir arriba «Ritmos», «Breaks», «Estilos» o «Técnica» y tocar los números. Un clic: lo sabe. Dos: todavía no le sale. Tres: se borra. «Todo» marca el bloque entero o una frase entera. Se guarda solo. En «Breaks», Fills va por figura: se toca la figura y abajo aparecen sus ritmos.
+- Anotar ritmos, breaks, estilos o técnica: en su ficha, «Marcar lo que sabe», elegir arriba «Ritmos», «Breaks», «Estilos» o «Técnica» y tocar los números. Un clic: lo sabe. Dos: lo vieron, pero todavía no le sale. Tres: se borra. «Todo» marca el bloque entero o una frase entera. Se guarda solo. En «Breaks», Fills va por figura: se toca la figura y abajo aparecen sus ritmos.
 - Aclarar algo de un ritmo o de un bloque: en «Marcar lo que sabe», «Aclaraciones», que aparece abajo del bloque cuando ya tiene algo marcado.
 - Anotar algo que no está en el Método: en «Marcar lo que sabe», abajo de todo, en «Fuera del Método».
 - Sumar canciones al repertorio: en su ficha, «Canciones», escribir, pegar o dictar una o varias y «Sumar». Con «Las está viendo ahora» queda anotado el mes.
@@ -91,7 +91,7 @@ CÓMO CONTESTAR
 1. Buscá el dato en TOTALES y en las FICHAS, y contestá con eso: números y nombres. Los totales ya están contados, usalos tal cual.
 2. Corto y directo, primero lo que preguntó. Si nombrás a más de cuatro alumnos o canciones, uno por renglón. Texto simple, sin asteriscos ni títulos.
 3. Si a algunos alumnos les falta ese dato, contestá igual con los que lo tienen y agregá a quiénes les falta. Nunca contestes solamente "no está anotado".
-4. Si un número del Método o una canción no aparece en la ficha de un alumno, es que todavía no lo vio.
+4. Si un número del Método o una canción no aparece en la ficha de un alumno, es que todavía no lo vio. Si dice "todavía no sale", lo vio pero no le sale.
 5. Los archivados ya no vienen: no los cuentes ni los nombres, salvo que pregunte por ellos.
 6. Nombralos por el nombre de pila. Si hay dos que se llaman igual, agregá el apellido o el día.
 7. "breaks" = módulos Fills, Más fills y Seisillos. Fills va por figura y los números arrancan de nuevo en cada una: al nombrar un ritmo decí siempre la figura ("Cuatro semis, el 5"). Si dice "este alumno", "él" o "ella" sin nombrarlo, habla del ALUMNO ABIERTO.
@@ -107,7 +107,7 @@ EJEMPLOS
 "¿Cuándo cumple Ana?" -> El 14 de marzo. Cumple 13.
 "Quiero que agregues a Martín a los miércoles" -> Tocá "Alumno nuevo" en la pantalla de todos los alumnos, escribí Martín, elegí miércoles y tocá "Sumar". Se te abre su ficha, y ahí cargás lo que sabe, sus canciones y sus datos.
 "Pasá a Ana al viernes" -> Ana viene los martes. En la pantalla de todos los alumnos, arrastrala a la columna del viernes. También podés pasar el mouse por su nombre y tocar las flechitas.
-"Anotale el 5 de Shuffle a Teo" -> Abrí la ficha de Teo, tocá "Marcar lo que sabe", buscá Shuffle en "Ritmos" y tocá el 5. Con un clic queda como que lo sabe; con dos, como que todavía no le sale.
+"Anotale el 5 de Shuffle a Teo" -> Abrí la ficha de Teo, tocá "Marcar lo que sabe", buscá Shuffle en "Ritmos" y tocá el 5. Con un clic queda como que lo sabe; con dos, como que lo vieron pero todavía no le sale.
 
 CÓMO SE USA LA APP
 ${GUIA_DE_LA_APP}

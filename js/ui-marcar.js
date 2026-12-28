@@ -1,5 +1,5 @@
 // Pantalla "Marcar lo que sabe": el Método completo para tildar con clics. Se guarda solo.
-// Un clic: lo sabe. Otro: todavía no le sale. Otro: se borra.
+// Un clic: lo sabe. Otro: lo vimos, pero todavía no le sale. Otro: se borra.
 
 import { METODO_DATA } from "../data/metodo-etapas.js";
 import { BLOQUES, crearExtra, marcarMetodo, marcasDeAlumno } from "./ficha.js";
@@ -9,7 +9,7 @@ import { cabezaGrande } from "./ui-ficha.js";
 import { boton, el } from "./utils.js";
 
 const SIGUIENTE = { nada: "bien", bien: "proceso", proceso: "nada" };
-const NOMBRE_ESTADO = { nada: "sin marcar", bien: "lo sabe", proceso: "todavía no le sale" };
+const NOMBRE_ESTADO = { nada: "sin marcar", bien: "lo sabe", proceso: "lo vimos, pero todavía no le sale" };
 // En el Método estos títulos se entienden porque está el dibujo al lado
 const TITULOS = { "En el 4": "Ocupan solo el 4", "Desde el 3": "Ocupan el 3 y el 4", "Compás entero": "Ocupan todo el compás" };
 const DEL_METODO = BLOQUES.filter((b) => b.id !== "repertorio");
@@ -33,7 +33,7 @@ export function vistaMarcar(app) {
     cabezaGrande(app, a, "Marcar lo que sabe", pestanas),
     el("p", { className: "leyenda tablero" },
       el("span", { className: "pad pad--bien" }, "1"), "Un clic: lo sabe",
-      el("span", { className: "pad pad--proceso" }, "1"), "Dos: todavía no le sale",
+      el("span", { className: "pad pad--proceso" }, "1"), "Dos: lo vimos, pero todavía no le sale",
       el("span", { className: "pad pad--nada" }, "1"), "Tres: se borra"),
     categorias.map((c) => el("section", { className: "categoria" },
       categorias.length > 1 && el("h2", null, c.nombre),
