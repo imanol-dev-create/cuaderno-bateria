@@ -3,12 +3,15 @@
 
 import { METODO_DATA } from "../data/metodo-etapas.js";
 import { BLOQUES, crearExtra, marcarMetodo, marcasDeAlumno } from "./ficha.js";
+import { figuraDe } from "./figura.js";
 import { activos, bloqueDeModulo, modulosById, obtenerEstadoEfectivo, urlMetodoParaRef, vistoDelModulo } from "./metodo-helper.js";
 import { cabezaGrande } from "./ui-ficha.js";
 import { boton, el } from "./utils.js";
 
 const SIGUIENTE = { nada: "bien", bien: "proceso", proceso: "nada" };
 const NOMBRE_ESTADO = { nada: "sin marcar", bien: "lo sabe", proceso: "todavía no le sale" };
+// En el Método estos títulos se entienden porque está el dibujo al lado
+const TITULOS = { "En el 4": "Ocupan solo el 4", "Desde el 3": "Ocupan el 3 y el 4", "Compás entero": "Ocupan todo el compás" };
 const DEL_METODO = BLOQUES.filter((b) => b.id !== "repertorio");
 
 let conAclaraciones = null; // El módulo que tiene abiertas las aclaraciones
@@ -61,7 +64,8 @@ function tarjeta(app, a, mod, marcas) {
   const unPad = (item, grupo, titulo = "") => {
     const { estado, nota, heredado } = obtenerEstadoEfectivo(item.ref, marcas);
     const nombre = [item.nombre?.replace(`${titulo} · `, ""), item.detalle].filter(Boolean).join(" · "); // Sin repetir el título de arriba
-    return boton(`pad pad--${estado} ${nombre ? "pad--nombre" : ""}`, [el("b", null, item.n), nombre && el("span", null, nombre)],
+    const figura = figuraDe(item.ref);
+    return boton(`pad pad--${estado} ${nombre ? "pad--nombre" : ""} ${figura ? "pad--figura" : ""}`, [el("b", null, item.n), nombre && el("span", null, nombre), figura],
       () => marcar({ alcance: "ritmos", grupo, numeros: [item.n], estado: SIGUIENTE[estado], nota: heredado ? "" : nota }),
       { "data-foco": item.ref, "data-estado": estado, title: NOMBRE_ESTADO[estado], "aria-label": `${item.n}${item.nombre ? ` ${item.nombre}` : ""}, ${NOMBRE_ESTADO[estado]}` });
   };
@@ -70,7 +74,7 @@ function tarjeta(app, a, mod, marcas) {
   const parte = (nombre, items, pedido, grupo) => {
     const entera = items.every((it) => obtenerEstadoEfectivo(it.ref, marcas).estado === "bien");
     return el("div", { className: "parte" },
-      el("div", { className: "parte__cabeza" }, el("strong", null, nombre), botonTodo(entera, `${mod.nombre}, ${nombre}`, () => marcar({ ...pedido, estado: entera ? "nada" : "bien" }))),
+      el("div", { className: "parte__cabeza" }, el("strong", null, TITULOS[nombre] || nombre), botonTodo(entera, `${mod.nombre}, ${TITULOS[nombre] || nombre}`, () => marcar({ ...pedido, estado: entera ? "nada" : "bien" }))),
       el("div", { className: "pads" }, items.map((it) => unPad(it, grupo, nombre))));
   };
 
@@ -81,9 +85,9 @@ function tarjeta(app, a, mod, marcas) {
       parte(b.nombre, activos(mod.items).filter((it) => it.n >= b.desde && it.n <= b.hasta), { alcance: "bloque", bloqueLista: String(i + 1) })));
   } else cuerpo = el("div", { className: "pads" }, activos(mod.items).map((it) => unPad(it)));
 
-  // Cuánto lugar necesita: los que tienen nombres ocupan más
+  // Cuánto lugar necesita: los que tienen nombres o figuras ocupan más
   const conNombres = !mod.grupos && mod.items.some((it) => it.nombre) ? mod.items.length : 0;
-  const ancho = mod.grupos || conNombres > 20 ? "modulo--ancho" : conNombres > 8 ? "modulo--doble" : "";
+  const ancho = mod.grupos || conNombres > 20 || cuerpo.querySelector(".figura") ? "modulo--ancho" : conNombres > 8 ? "modulo--doble" : "";
   return el("article", { className: `tarjeta modulo ${ancho}` },
     el("div", { className: "modulo__cabeza" },
       mod.num && el("span", { className: "modulo__etapa" }, mod.num),

@@ -1,6 +1,7 @@
 // La ficha de un alumno (columnas) y cada bloque en grande. Acá se mira; se marca en ui-marcar.js.
 
 import { BLOQUES, datosQueFaltan, detalleCancion, marcasDeAlumno, NIVELES, nombrarLoQueFalta, textoBateria, textoEdad } from "./ficha.js";
+import { figuraDe } from "./figura.js";
 import { bloqueDeModulo, modulosById, urlMetodoParaRef, vistoDelModulo } from "./metodo-helper.js";
 import { avisoRetirados, logo } from "./ui-alumnos.js";
 import { repertorioGrande } from "./ui-canciones.js";
@@ -144,14 +145,15 @@ function aclaracion(v) {
   return partes.length > 0 ? `(${partes.join(", ")})` : "";
 }
 
-/** Los números de un módulo o de una frase: con su nombre al lado, o sueltos y con las aclaraciones abajo. */
-function numeros(vistos, conNombres, mod) {
+/** Los números de un módulo o de una frase: con su nombre al lado (y en grande, su figura), o sueltos y con las aclaraciones abajo. */
+function numeros(vistos, conNombres, mod, entero) {
   if (conNombres && vistos.some((v) => v.nombre)) {
     const detalle = (v) => mod.items.find((it) => it.ref === v.ref)?.detalle || "";
-    return juntarIguales(vistos, (v) => [v.nombre, detalle(v), aclaracion(v)].join("|")).map((g) =>
+    const figura = (v) => entero && figuraDe(v.ref);
+    return juntarIguales(vistos, (v) => [v.nombre, detalle(v), aclaracion(v), figura(v) && v.ref].join("|")).map((g) =>
       el("div", { className: "fila" },
         el("span", { className: "pads" }, g.map(pad)),
-        el("span", { className: "fila__texto" }, [g[0].nombre, detalle(g[0])].filter(Boolean).join(" · "), " ", el("small", null, aclaracion(g[0])))));
+        el("span", { className: "fila__texto" }, [g[0].nombre, detalle(g[0])].filter(Boolean).join(" · "), " ", el("small", null, aclaracion(g[0])), figura(g[0]))));
   }
   const conAclaracion = juntarIguales(vistos.filter(aclaracion), aclaracion);
   return [
@@ -186,12 +188,12 @@ function tarjetaModulo(v, { conNombres, entero = false }) {
         const lista = mostrar(g, suya);
         return el("div", { className: "frase" },
           el("strong", null, g.grupo.nombre), suya && el("span", { className: "insignia" }, suya), g.nota && el("small", null, `(${g.nota})`),
-          lista.length > 0 && numeros(lista, conNombres, v.mod));
+          lista.length > 0 && numeros(lista, conNombres, v.mod, entero));
       })
     ];
   } else {
     const lista = v.grupos ? [] : mostrar(v, insignia);
-    cuerpo = lista.length > 0 && numeros(lista, conNombres, v.mod);
+    cuerpo = lista.length > 0 && numeros(lista, conNombres, v.mod, entero);
   }
   return el("article", { className: "tarjeta modulo" },
     cabezaModulo(v.mod, insignia), cuerpo, v.nota && el("p", { className: "modulo__nota" }, `(${v.nota})`));

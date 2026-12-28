@@ -8,7 +8,7 @@ Está publicada en <https://imanol-dev-create.github.io/cuaderno-bateria/>. No c
 
 ## Cómo se usa
 
-- **Marcar lo que sabe:** el Método completo para tildar, con los mismos bloques y números. Un clic: lo sabe. Dos: todavía no le sale. Tres: se borra. *Todo* marca un bloque o una frase entera. Se guarda solo.
+- **Marcar lo que sabe:** el Método completo para tildar, con los mismos bloques y números. Un clic: lo sabe. Dos: todavía no le sale. Tres: se borra. *Todo* marca un bloque o una frase entera. Se guarda solo. En Breaks, cada botón muestra la figura, con los colores del Método.
 - **Canciones:** escribir, pegar o dictar una o muchas. Corrige los nombres mal escritos; si son varias, las muestra para revisar antes de sumarlas.
 - **Datos:** lo que todavía no se sabe de un alumno está en amarillo, con la pregunta para hacerle. Las fechas llevan solo números y saltan solas del día al mes y al año; duración, batería y nivel son botones. Con *Enter* se pasa a lo próximo que falta, o se cuenta todo junto arriba y se completan solos.
 - **Preguntar:** «¿quiénes tocan Flaca?», «¿cuántos alumnos tengo los jueves?», «¿cómo paso a un alumno a otro día?». No guarda nada: si se le pide un cambio, explica cómo hacerlo.
@@ -30,9 +30,11 @@ La clave se consigue en [Google AI Studio](https://aistudio.google.com/apikey) (
 | `css/styles.css` | Todo lo visual. Un color por bloque: repertorio rosado, breaks amarillo |
 | `data/reglas-ia.js` | Modelos de Google y las instrucciones de las tres tareas de la IA |
 | `data/metodo-etapas.js` | Los 32 módulos y 675 ejercicios del Método |
+| `data/figuras.js` | La figura de cada break, golpe por golpe, copiada del Método |
 | `data/catalogo-canciones.js` | Canciones conocidas, para escribir bien los títulos |
 | `js/ficha.js` | Qué es una ficha y cómo cambia: marcas del Método, canciones y datos |
 | `js/metodo-helper.js` | Qué números vio un alumno y en qué columna van |
+| `js/figura.js` | Dibuja la figura de un break |
 | `js/storage.js` | Guardado en el navegador y backups |
 | `js/ia.js`, `js/dictado.js` | Conexión con Gemini y micrófono |
 | `js/app.js` | Arranque, navegación, guardar y deshacer |
@@ -46,10 +48,11 @@ La clave se consigue en [Google AI Studio](https://aistudio.google.com/apikey) (
 - **El Método se marca con clics y no pasa por la IA.** Hubo un chat general que anotaba todo y se sacó: entendía mal los bloques y los números.
 - **Cuando cambia el Método** (avisa Imanol) se compara con `data/metodo-etapas.js` y se actualiza ese archivo. Lo marcado va por el ID del Método (`r44`), no por el lugar:
   - *Cambió el orden:* se cambia `n`. Lo marcado sigue.
-  - *Ejercicio nuevo:* va con `desde` y la fecha. No aparece como sabido aunque el bloque estuviera entero.
+  - *Ejercicio nuevo:* va con `desde` y la fecha. No aparece como sabido aunque el bloque estuviera entero. Si es un break, también va su figura en `data/figuras.js`.
   - *Ejercicio borrado:* no se saca de la lista, se le pone `baja` y la fecha. Las fichas que lo tenían muestran "Ya no está en el Método", con un botón para sacarlo.
   - *Pasó a otro bloque:* quien tenía el bloque viejo con "Todo" pierde esa marca. Hay que pasarla.
   - *Bombo en semis y Tambor en semis:* ahí el ID sale del lugar (`bombo-f5r3` es frase 5, ritmo 3). Si cambia el orden, hay que mudar las marcas.
+- **Los nombres y los números son los del Método**, aunque allá se repitan (hay tres "Corcheas en el tambor"): lo que los distingue es la figura. Solo cambian tres títulos de Breaks (`TITULOS` en `js/ui-marcar.js`), porque sin el compás dibujado no se entendían.
 - **"Sin ver" es una marca como las demás:** manda la más cercana al ejercicio (número, después frase, después módulo).
 - **Si cambia un botón o una pantalla, hay que cambiar `GUIA_DE_LA_APP`** (`data/reglas-ia.js`): es lo que *Preguntar* sabe de cómo se usa la app. Una prueba avisa si nombra un botón que ya no existe.
 - **Dos modelos, los dos gratis** (`MODELOS` en `data/reglas-ia.js`): para canciones y datos se prueba primero el más inteligente y, si no contesta o se quedó sin cupo, sigue solo con el liviano. Las preguntas van siempre al liviano. Si Google les cambia el nombre, se cambia ahí.

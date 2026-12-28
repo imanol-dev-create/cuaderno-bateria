@@ -463,6 +463,26 @@ h1 {
 .pad--nombre b { font-size: 1.25rem; }
 .pad--nombre span { font-weight: 600; line-height: 1.15; }
 .tablero .pads { gap: 0.6rem 0.44rem; }
+.tablero .pad--figura { grid-template-columns: auto 1fr; align-content: start; align-items: baseline; justify-items: start; gap: 0.4rem 0.5rem; padding: 0.55rem 0.7rem 0.65rem; }
+.pad--figura .figura { grid-column: 1 / -1; }
+
+/* La figura de un break. Los colores de los tambores son los del Método */
+.figura { display: block; box-sizing: content-box; padding: 0.35rem 0.4rem 0.2rem; border-radius: 0.8rem; background: #fff; color: var(--tinta); font-size: 14px; font-weight: 800; text-anchor: middle; }
+.figura text { fill: currentColor; }
+.figura path, .figura circle, .figura ellipse { fill: none; stroke: currentColor; stroke-width: 1.7; }
+.figura .figura__barra { stroke-width: 3.6; }
+.figura .figura__silencio path { stroke-width: 3.4; stroke-linecap: round; }
+.figura .figura__silencio circle { fill: currentColor; }
+.figura__tambor { --tambor: #38bdf8; }
+.figura__tambor.tom1 { --tambor: #a3e635; }
+.figura__tambor.tom2 { --tambor: #4ade80; }
+.figura__tambor.chancha { --tambor: #34d399; }
+.figura .figura__tambor path { fill: var(--tambor); }
+.figura .figura__tambor ellipse { fill: #fff; }
+.figura .figura__bombo circle { fill: #fb7185; }
+.fila__texto .figura { margin-top: 0.25rem; padding-left: 0; }
+.modulos .modulo:has(.figura) { column-span: all; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 27.5rem), 1fr)); gap: 0.9rem 1.2rem; }
+.modulos .modulo:has(.figura) > :not(.fila) { grid-column: 1 / -1; }
 .modulo__pie { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; }
 .modulo__ver { padding: 0.1rem 0; border: 0; background: none; color: var(--gris); font-weight: 600; text-decoration: underline; text-underline-offset: 0.2em; }
 .modulo__ver:hover { color: var(--tinta); }
