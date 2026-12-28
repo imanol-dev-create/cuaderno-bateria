@@ -97,38 +97,40 @@ function tarjeta(app, a, mod, marcas) {
       { "data-foco": item.ref, "data-estado": estado, title: NOMBRE_ESTADO[estado], "aria-label": `${item.n}${item.nombre ? ` ${item.nombre}` : ""}, ${NOMBRE_ESTADO[estado]}` });
   };
 
-  /** Una frase o un bloque de adentro, con su propio "Todo". */
-  const parte = (nombre, items, pedido, grupo) => {
+  /** Una frase, un ostinato o un bloque de adentro, con su propio "Todo". */
+  const parte = (nombre, items, pedido, grupo, contenido) => {
     const entera = items.every((it) => obtenerEstadoEfectivo(it.ref, marcas).estado === "bien");
     return el("div", { className: "parte" },
       el("div", { className: "parte__cabeza" }, el("strong", null, TITULOS[nombre] || nombre), botonTodo(entera, `${mod.nombre}, ${TITULOS[nombre] || nombre}`, () => marcar({ ...pedido, estado: entera ? "nada" : "bien" }))),
-      items[0].parte
+      contenido || (items[0].parte
         ? [...new Set(items.map((it) => it.parte))].map((tramo) => el("div", { className: "tramo" },
           el("p", null, tramo), el("div", { className: "pads" }, items.filter((it) => it.parte === tramo).map((it) => unPad(it, grupo, tramo)))))
-        : el("div", { className: `pads ${grupo ? "pads--de-a-cuatro" : ""}` }, items.map((it) => unPad(it, grupo, nombre))));
+        : el("div", { className: `pads ${grupo && !mod.bloques ? "pads--de-a-cuatro" : ""}` }, items.map((it) => unPad(it, grupo, nombre)))));
   };
+
+  const porBloque = (items, grupo) => el("div", { className: "partes partes--anchas" }, mod.bloques.map((b, i) =>
+    parte(b.nombre, items.filter((it) => it.n >= b.desde && it.n <= b.hasta), { alcance: "bloque", bloqueLista: i + 1, grupo }, grupo)));
 
   const grupoAbierto = () => mod.grupos.find((g) => g.ref === abierto[mod.id]);
 
-  /** Las figuras, las frases o los bloques dibujados arriba y, abajo, los ritmos del que está abierto. */
+  /** Las figuras, los ostinatos, las frases o los bloques dibujados arriba y, abajo, los ritmos del que está abierto. */
   const porGrupo = () => {
     const botones = elegir(app, a, mod.id, mod.grupos.filter((g) => activos(g.items).length > 0).map((g) => ({
       id: g.ref,
-      n: mod.unidadGrupo === "figura" && g.n, // Las frases y los bloques ya lo dicen en el nombre
+      n: mod.unidadGrupo === "figura" && g.n, // Las frases y los bloques ya lo dicen en el nombre, y los ostinatos no van numerados
       nombre: g.nombre,
-      figura: mod.unidadGrupo === "figura" ? figuraDe(g.items[0].ref) : figuraDelGrupo(g.items.map((it) => it.ref)),
+      figura: mod.unidadGrupo === "figura" ? figuraDe(g.items[0].ref) : figuraDe(g.ref) || figuraDelGrupo(g.items.map((it) => it.ref)),
       ...contar(activos(g.items), marcas)
     })));
     const g = grupoAbierto();
-    return el("div", { className: "por-figura" }, botones, parte(g.nombre, activos(g.items), { alcance: "grupo", grupo: g.n }, g.n));
+    const items = activos(g.items);
+    return el("div", { className: "por-figura" }, botones, parte(g.nombre, items, { alcance: "grupo", grupo: g.n }, g.n, mod.bloques && porBloque(items, g.n)));
   };
 
   let cuerpo;
   if (mod.grupos) cuerpo = porGrupo();
-  else if (mod.bloques?.length > 1) {
-    cuerpo = el("div", { className: "partes partes--anchas" }, mod.bloques.map((b, i) =>
-      parte(b.nombre, activos(mod.items).filter((it) => it.n >= b.desde && it.n <= b.hasta), { alcance: "bloque", bloqueLista: String(i + 1) })));
-  } else cuerpo = el("div", { className: "pads" }, activos(mod.items).map((it) => unPad(it)));
+  else if (mod.bloques?.length > 1) cuerpo = porBloque(activos(mod.items));
+  else cuerpo = el("div", { className: "pads" }, activos(mod.items).map((it) => unPad(it)));
 
   return el("article", { className: "tarjeta modulo modulo--ancho" },
     el("div", { className: "modulo__cabeza" },
@@ -160,7 +162,7 @@ function aclaraciones(app, a, mod, visto, marcar) {
         ...(marca?.nota ? [{ store: "marcas", op: "put", value: { ...marca, nota: "" } }] : [])
       ];
     }, "Guardado")),
-    visto.vistos.map((v) => campo(`${v.grupo ? `${mod.unidadGrupo[0].toUpperCase()}${mod.unidadGrupo.slice(1)} ${v.grupo}, ` : ""}${v.n}${v.nombre ? `. ${v.nombre}` : ""}`,
+    visto.vistos.map((v) => campo(`${v.grupo ? `${mod.grupos.find((g) => g.n === v.grupo).nombre}, ` : ""}${v.n}${v.nombre ? `. ${v.nombre}` : ""}`,
       v.nota, `nota-${v.ref}`, (nota) => marcar({ alcance: "ritmos", grupo: v.grupo, numeros: [v.n], estado: v.estado, nota }, "Guardado"))));
 }
 

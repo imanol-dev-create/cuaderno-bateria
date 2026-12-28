@@ -2,7 +2,7 @@
 
 import { BLOQUES, datosQueFaltan, detalleCancion, marcasDeAlumno, NIVELES, nombrarLoQueFalta, textoBateria, textoEdad } from "./ficha.js";
 import { figuraDe } from "./figura.js";
-import { bloqueDeModulo, itemsByRef, modulosById, urlMetodoParaRef, vistoDelModulo } from "./metodo-helper.js";
+import { bloqueDeModulo, enTramos, itemsByRef, modulosById, urlMetodoParaRef, vistoDelModulo } from "./metodo-helper.js";
 import { avisoRetirados, logo } from "./ui-alumnos.js";
 import { repertorioGrande } from "./ui-canciones.js";
 import { boton, el, enumerar, formatearFecha, nombreDiaPorId, partirFecha } from "./utils.js";
@@ -171,13 +171,14 @@ function insigniaDe(v) {
 
 function tarjetaModulo(v, { conNombres, entero = false }) {
   const insignia = v.grupos && !v.completo ? "" : insigniaDe(v);
+  const ostinatos = v.mod.unidadGrupo === "ostinato"; // Son 78 ritmos en cada uno: si están todos, no se dibujan ni en grande
   // Con la insignia alcanza: abajo solo quedan los números que tienen algo para decir
-  const mostrar = (x, tieneInsignia) => (tieneInsignia && !entero ? x.vistos.filter(aclaracion) : x.vistos);
+  const mostrar = (x, tieneInsignia) => (tieneInsignia && (!entero || ostinatos) ? x.vistos.filter(aclaracion) : x.vistos);
   let cuerpo;
   if (v.grupos && !(v.completo && !entero && !v.vistos.some(aclaracion))) {
-    // En la ficha, si hay varias frases enteras van juntas en una fila: ahí cada número es una frase. Las figuras no: se ven por el dibujo
+    // En la ficha, si hay varias frases enteras van juntas en una fila: ahí cada número es una frase. Las figuras y los ostinatos no van numerados
     const figuras = v.mod.unidadGrupo === "figura";
-    let enteras = entero || figuras ? [] : v.grupos.filter((g) => g.completo && !g.nota && !g.vistos.some(aclaracion));
+    let enteras = entero || figuras || ostinatos ? [] : v.grupos.filter((g) => g.completo && !g.nota && !g.vistos.some(aclaracion));
     if (enteras.length < 3) enteras = [];
     const resto = v.grupos.filter((g) => !enteras.includes(g));
     cuerpo = [
@@ -190,7 +191,7 @@ function tarjetaModulo(v, { conNombres, entero = false }) {
         return el("div", { className: `frase ${figuras && !entero ? "frase--figura" : ""}` },
           figuras && !entero && figuraDe(g.grupo.items[0].ref, { manos: false }),
           el("strong", null, g.grupo.nombre), suya && el("span", { className: "insignia" }, suya), g.nota && el("small", null, `(${g.nota})`),
-          lista.length > 0 && numeros(lista, conNombres && (entero || !figuras), entero));
+          lista.length > 0 && numeros(ostinatos && !entero ? enTramos(lista) : lista, conNombres && (entero || !figuras), entero));
       })
     ];
   } else {

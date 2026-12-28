@@ -21,10 +21,20 @@ const svg = (tag, attrs, ...hijos) => {
 
 const hechas = new Map(); // Cada figura se arma una sola vez
 
+/** Qué suena en un ejercicio. `sil3-r67` junta dos: el platillo de ese ostinato, y el tambor y el bombo del r67. */
+export function golpesDe(ref) {
+  const [, nombre, ritmo] = ref.match(/^([a-z]+\d?)-(r\d+)$/) || [];
+  const pulso = FIGURAS_RITMOS[`ostinato-${nombre}`]?.platillo;
+  if (!pulso) return CON_RENGLONES[ref];
+  const alPaso = (renglon) => (pulso.length === 4 ? renglon.replace(/[^ ]/g, "$&.") : renglon); // Los ritmos están en corcheas
+  const { tambor, bombo } = FIGURAS_RITMOS[ritmo];
+  return { platillo: Array(4).fill(pulso).join(" "), tambor: alPaso(tambor), bombo: alPaso(bombo) };
+}
+
 /** El dibujo de ese ejercicio, o null si no tiene. En chiquito va sin las manos, que no se leerían. */
 export function figuraDe(ref, { manos = true } = {}) {
   const break_ = FIGURAS[ref];
-  const figura = CON_RENGLONES[ref];
+  const figura = golpesDe(ref);
   if (!break_ && !figura) return null;
   const clave = `${ref} ${manos}`;
   if (!hechas.has(clave)) hechas.set(clave, break_ ? dibujar(break_, manos) : figura.golpes ? dibujarTecnica(figura) : dibujarRitmo(figura));

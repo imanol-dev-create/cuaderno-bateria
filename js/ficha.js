@@ -351,6 +351,13 @@ export function partirLista(texto) {
   return String(texto).split(/[\n,;•]+/).map((t) => t.replace(/^\s*(?:[-–*]|\d+\s*[.)-])\s*/, "").replace(/[\s.]+$/, "").trim()).filter(Boolean);
 }
 
+/** Las que pidió, una por coma. Si así como está escrita es una sola que se conoce ("Hello, Goodbye"), queda entera. */
+export function separarPedidos(texto, alumnos) {
+  const entera = identificarCancion(texto, "", alumnos);
+  const canciones = entera.conocida ? [entera] : partirLista(texto).map((t) => identificarCancion(t, "", alumnos));
+  return canciones.map(({ titulo, artista }) => ({ id: generarId(), titulo, artista }));
+}
+
 /** La suma al final del repertorio y la saca de los pedidos. Devuelve false si ya la tenía. */
 export function sumarCancion(alumno, { titulo, artista = "", fecha = "" }) {
   if (buscarCancion(alumno.repertorio, titulo, artista)) return false;

@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   cambiarDeDia, completarAlumno, completarDatos, crearMarca, cumpleDeLaSemana, datosQueFaltan, edadDe, elegirOpcion, identificarCancion, limpiarInstrumentos, marcarMetodo, marcasDeAlumno,
-  migrarDesdeV1, nombrarLoQueFalta, partirLista, ponerBateria, ponerCumpleanos, ponerEdad, prepararCambio, sacarRetirados, separarFills, sugerirCanciones, sumarCancion, textoBateria
+  migrarDesdeV1, nombrarLoQueFalta, partirLista, ponerBateria, ponerCumpleanos, ponerEdad, prepararCambio, sacarRetirados, separarFills, separarPedidos, sugerirCanciones, sumarCancion, textoBateria
 } from "../js/ficha.js";
-import { bloqueDeModulo, itemsByRef, modulosById, retiradosDelMetodo, vistoDelModulo } from "../js/metodo-helper.js";
+import { bloqueDeModulo, enTramos, itemsByRef, modulosById, retiradosDelMetodo, urlMetodoParaRef, vistoDelModulo } from "../js/metodo-helper.js";
 import { formatearFecha, leerCumpleanos, normalizarFecha } from "../js/utils.js";
 
 const alumno = (extra = {}) => completarAlumno({ id: "juana", nombre: "Juana Pérez", dia: "jue", orden: 0, ...extra });
@@ -67,6 +67,39 @@ test("marcar: en Fills, los números arrancan de nuevo en cada figura", () => {
   assert.deepEqual(ver(e, "fills").grupos.map((g) => [g.grupo.nombre, g.completo, g.vistos.map((v) => v.ref)]).slice(1), [["Cuatro semis", false, ["r1102", "r1519"]]]);
   assert.equal(ver(e, "fills").grupos[0].completo, true);
   assert.equal(ver(marcar([{ modulo: "fills", alcance: "grupo", grupo: 2, estado: "nada" }], e), "fills").vistos.length, 2);
+});
+
+test("Ostinatos: de cada uno se marcan sus 78 ritmos, de a uno, por etapa o todos", () => {
+  const mod = modulosById.get("ostinatos");
+  assert.deepEqual([mod.grupos.length, ...new Set(mod.grupos.map((g) => g.items.length))], [7, 78]);
+  assert.deepEqual(mod.bloques.map((b) => [b.nombre, b.desde, b.hasta]),
+    [["Bombo en 1 y 3", 1, 18], ["Sin bombo en el 3", 19, 26], ["Bombo en la y del 2", 27, 34], ["En negras", 35, 48], ["Tambor variado", 49, 78]]);
+  assert.match(urlMetodoParaRef(mod.grupos[4].items[77].ref), /#sil3-r67$/);
+
+  const e = marcar([
+    { modulo: "ostinatos", grupo: 1, numeros: [27], estado: "proceso", nota: "se apura" }, { modulo: "ostinatos", grupo: 1, numeros: [30] },
+    { modulo: "ostinatos", alcance: "bloque", bloqueLista: 1, grupo: 1 }, { modulo: "ostinatos", alcance: "grupo", grupo: 3 }
+  ]);
+  const [negras, semis] = ver(e, "ostinatos").grupos;
+  assert.deepEqual([negras.grupo.nombre, negras.completo, enTramos(negras.vistos).map((v) => v.n)], ["Negras", false, ["1 a 18", 27, 30]]);
+  assert.deepEqual([semis.grupo.nombre, semis.completo], ["4 semicorcheas", true]);
+  // Marcar el bloque entero no se lleva la aclaración de uno, y se puede borrar entero
+  const con27 = marcar([{ modulo: "ostinatos", alcance: "bloque", bloqueLista: 3, grupo: 1 }], e);
+  assert.deepEqual(ver(con27, "ostinatos").grupos[0].vistos.find((v) => v.n === 27), { ref: "negras-r19", n: 27, nombre: "", grupo: 1, estado: "bien", nota: "se apura" });
+  assert.deepEqual(ver(marcar([{ modulo: "ostinatos", alcance: "bloque", bloqueLista: 3, grupo: 1, estado: "nada" }], con27), "ostinatos").grupos[0].vistos.length, 18);
+
+  // Quien tenía marcado el ostinato, de cuando no se veían sus ritmos, lo sigue teniendo
+  const antes = ver({ marcas: [crearMarca("juana", "ostinato-sil3", "bien", "despacio")] }, "ostinatos").grupos;
+  assert.deepEqual(antes.map((g) => [g.grupo.nombre, g.completo, g.nota]), [["Silencio en la 3ª", true, "despacio"]]);
+});
+
+test("canciones que pidió: una por coma, salvo que la coma sea del título", () => {
+  const titulos = (texto) => separarPedidos(texto, [alumno({ repertorio: [cancion("1", "Hello, Goodbye")] })]).map((c) => c.titulo);
+  assert.deepEqual(titulos("genesis, nada es para siempre"), ["Génesis", "Nada es para siempre"]);
+  assert.deepEqual(titulos("flaca,, creep ,"), ["Flaca", "Creep"]);
+  assert.deepEqual(titulos("hello, goodbye"), ["Hello, Goodbye"]);
+  assert.deepEqual(titulos("una que no conoce nadie"), ["Una que no conoce nadie"]);
+  assert.deepEqual(titulos(","), []);
 });
 
 test("Fills de antes: quien tenía los 46 los conserva, y no aparece ninguno de los nuevos", () => {

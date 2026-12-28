@@ -3,7 +3,7 @@
 
 import { microfonoPara } from "./dictado.js";
 import {
-  cambiarDeDia, completarDatos, DATOS, datosQueFaltan, edadDe, identificarCancion, limpiarInstrumentos, OPCIONES, ponerBateria, ponerCumpleanos, ponerEdad
+  cambiarDeDia, completarDatos, DATOS, datosQueFaltan, edadDe, limpiarInstrumentos, OPCIONES, ponerBateria, ponerCumpleanos, ponerEdad, separarPedidos
 } from "./ficha.js";
 import { leerDatos } from "./ia.js";
 import { leerLS, LS_KEYS } from "./storage.js";
@@ -110,12 +110,12 @@ export function vistaDatos(app) {
       nombre, dia, DATOS.map((d) => casilleros[d.id](d))),
     el("div", { className: "datos-listas" },
       lista({
-        app, a, campo: "pedidos", clave: "titulo", titulo: "Canciones que pidió", className: "bloque bloque--repertorio datos-lista", ejemplo: "Sumar una canción",
-        crear: (texto) => ({ id: generarId(), ...identificarCancion(texto, "", app.estado.alumnos) })
+        app, a, campo: "pedidos", clave: "titulo", titulo: "Canciones que pidió", className: "bloque bloque--repertorio datos-lista", ejemplo: "Sumar una canción, o varias con comas",
+        crear: (texto) => separarPedidos(texto, app.estado.alumnos)
       }),
       lista({
         app, a, campo: "notas", clave: "texto", titulo: "Para tener en cuenta", className: "datos-lista datos-lista--notas", ejemplo: "Sumar algo",
-        crear: (texto) => ({ id: generarId(), texto })
+        crear: (texto) => [{ id: generarId(), texto }]
       })),
     el("div", { className: "datos-pie" },
       boton("boton", a.archivado ? "Sacar del archivo" : "Archivar alumno", () =>
@@ -168,6 +168,7 @@ function irALaSiguiente(ev) {
   else ev.target.blur();
 }
 
+/** `crear` devuelve lo que sale de un texto: puede ser más de uno. */
 function lista({ app, a, campo, clave, titulo, className, ejemplo, crear }) {
   return el("section", { className },
     el("h2", null, titulo),
@@ -176,9 +177,10 @@ function lista({ app, a, campo, clave, titulo, className, ejemplo, crear }) {
         type: "text", "aria-label": titulo, "data-foco": x.id, value: x[clave],
         onChange: (ev) => {
           const texto = ev.target.value.trim();
+          const nuevos = texto ? crear(texto) : [];
           app.editarAlumno(a.id, (al) => {
-            if (texto) al[campo].find((y) => y.id === x.id)[clave] = texto;
-            else al[campo] = al[campo].filter((y) => y.id !== x.id);
+            if (texto && nuevos.length < 2) al[campo].find((y) => y.id === x.id)[clave] = texto;
+            else al[campo] = al[campo].flatMap((y) => (y.id === x.id ? nuevos : [y]));
           }, "Guardado");
         }
       }),
@@ -191,7 +193,8 @@ function lista({ app, a, campo, clave, titulo, className, ejemplo, crear }) {
         const texto = entrada.value.trim();
         if (!texto) return;
         entrada.value = "";
-        app.editarAlumno(a.id, (al) => al[campo].push(crear(texto)), "Guardado");
+        const nuevos = crear(texto);
+        app.editarAlumno(a.id, (al) => al[campo].push(...nuevos), nuevos.length > 1 ? `Sumaste ${nuevos.length}` : "Guardado");
       }
     },
       el("input", { type: "text", placeholder: ejemplo, "aria-label": ejemplo, "data-foco": `nuevo-${campo}`, autocomplete: "off" }),

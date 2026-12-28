@@ -7,7 +7,7 @@ import {
 import {
   cancionesConocidas, datosQueFaltan, detalleCancion, edadDe, faltaTipoDeBateria, marcasDeAlumno, NIVELES, nombrarLoQueFalta, OPCIONES, textoBateria, textoEdad
 } from "./ficha.js";
-import { generarResumenParaIA, modulosById, nombreModuloConNumero, vistoDelModulo } from "./metodo-helper.js";
+import { enTramos, generarResumenParaIA, modulosById, nombreModuloConNumero, vistoDelModulo } from "./metodo-helper.js";
 import {
   diaDeHoy, enumerar, ESPORADICO, formatearFecha, hoyLocal, leerCumpleanos, minutosDe,
   nombreDeMes, nombreDiaPorId, normalizarTexto, TODOS_LOS_DIAS
@@ -15,16 +15,16 @@ import {
 
 // ---------- Fichas en texto, para contestar preguntas ----------
 
-function describirNumeros(v) {
+function describirNumeros(v, conTramos) {
   const dudosos = v.vistos.filter((x) => x.estado === "proceso" || x.nota);
-  const cuales = v.completo ? "todo" : v.faltan.length <= 3 ? `todo menos ${enumerar(v.faltan)}` : v.vistos.map((x) => x.n).join(", ");
+  const cuales = v.completo ? "todo" : v.faltan.length <= 3 ? `todo menos ${enumerar(v.faltan)}` : (conTramos ? enTramos(v.vistos) : v.vistos).map((x) => x.n).join(", ");
   const aclaraciones = dudosos.map((x) => `el ${x.n} ${[x.estado === "proceso" && "todavía no sale", x.nota].filter(Boolean).join(", ")}`);
   return cuales + (aclaraciones.length > 0 ? ` (${aclaraciones.join("; ")})` : "");
 }
 
 function describirModulo(v, aclaracion) {
   const numeros = v.grupos && !v.completo
-    ? v.grupos.map((g) => `${g.grupo.nombre}: ${describirNumeros(g)}`).join(" / ")
+    ? v.grupos.map((g) => `${g.grupo.nombre}: ${describirNumeros(g, v.mod.unidadGrupo === "ostinato")}`).join(" / ")
     : describirNumeros(v);
   return `${nombreModuloConNumero(v.mod)}: ${numeros}${aclaracion ? ` (${aclaracion})` : ""}`;
 }

@@ -6,7 +6,8 @@ import { FIGURAS_ESTILOS } from "../data/figuras-estilos.js";
 import { FIGURAS_RITMOS } from "../data/figuras-ritmos.js";
 import { FIGURAS_TECNICA } from "../data/figuras-tecnica.js";
 import { METODO_DATA } from "../data/metodo-etapas.js";
-import { bloqueDeModulo } from "../js/metodo-helper.js";
+import { golpesDe } from "../js/figura.js";
+import { bloqueDeModulo, gruposByRef } from "../js/metodo-helper.js";
 
 const raiz = new URL("../", import.meta.url);
 const DURAN = { "En el 4": 1, "Desde el 3": 2, "Compás entero": 4 }; // Cuántos pulsos ocupa cada grupo de Seisillos
@@ -69,8 +70,13 @@ const forma = (renglon) => renglon.replace(/[^ |>[\]]/g, "x"); // Dónde van los
 test("cada ritmo y cada estilo tiene su dibujo, con todos los renglones iguales de largos", () => {
   const signos = { platillo: /^[xorc!. |]+$/, tambor: /^[tsa12c. |]+$/, bombo: /^[bB. |]+$/, pie: /^[p. |]+$/, manos: /^[DI. |]+$/, acentos: /^[\^. |]+$/ };
   for (const [figuras, bloque] of [[FIGURAS_RITMOS, "ritmos"], [FIGURAS_ESTILOS, "estilos"]]) {
-    assert.deepEqual(Object.keys(figuras), refsDe(bloque));
-    for (const [ref, { cuenta, ...renglones }] of Object.entries(figuras)) {
+    // Los ritmos de cada ostinato no están escritos: se arman con el platillo de uno y el tambor y el bombo del otro
+    const ostinatos = Object.keys(figuras).filter((ref) => gruposByRef.has(ref));
+    const deOstinatos = ostinatos.flatMap((ref) => gruposByRef.get(ref).items.map((it) => it.ref));
+    assert.equal(deOstinatos.length, bloque === "ritmos" ? 7 * 78 : 0);
+    assert.deepEqual(Object.keys(figuras).filter((ref) => !ostinatos.includes(ref)), refsDe(bloque).filter((ref) => !deOstinatos.includes(ref)));
+    for (const ref of refsDe(bloque)) {
+      const { cuenta, ...renglones } = golpesDe(ref);
       const largo = forma(Object.values(renglones)[0]);
       assert.match(largo, /^(x{1,4}|x{6})( \1)*( \| \1( \1)*)?$/, ref);
       for (const [nombre, renglon] of Object.entries(renglones)) {

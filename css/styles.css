@@ -506,7 +506,7 @@ h1 {
 .modulos .modulo:has(.figura), .modulos .frase:has(.figura) { column-span: all; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 27.5rem), 1fr)); gap: 0.9rem 1.2rem; }
 .modulos .modulo:has(.figura) > :not(.fila), .modulos .frase:has(.figura) > :not(.fila) { grid-column: 1 / -1; }
 .modulos .frase:has(.figura) { margin-top: 0.4rem; }
-.modulos .frase:has(.figura) > strong { font-size: 1.35rem; font-weight: 900; }
+.modulos .frase > strong { font-size: 1.35rem; font-weight: 900; }
 .modulos .modulo:has(.figura--ritmo) { display: flex; flex-flow: row wrap; gap: 0.9rem 1.4rem; }
 .modulos .modulo:has(.figura--ritmo) > .modulo__cabeza, .modulos .modulo:has(.figura--ritmo) > .frase, .modulos .modulo:has(.figura--ritmo) > .modulo__nota { flex-basis: 100%; }
 .modulos .frase:has(.figura--ritmo) { display: flex; }
@@ -542,6 +542,8 @@ h1 {
 .parte { display: grid; gap: 0.45rem; }
 .parte__cabeza { display: flex; align-items: center; gap: 0.7rem; }
 .parte__cabeza strong { font-size: 1.15rem; }
+.parte:has(> .partes) { gap: 0.9rem; }
+.parte:has(> .partes) > .parte__cabeza strong { font-size: 1.4rem; font-weight: 900; }
 .parte__cabeza .boton-todo { min-height: 1.95rem; padding: 0 0.9rem; border-radius: 0.85rem; font-size: 1rem; }
 .aclaraciones { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: 0.7rem 1rem; padding-top: 0.8rem; border-top: 2px solid #e3e0ec; }
 .aclaraciones label { display: grid; gap: 0.2rem; font-weight: 700; }

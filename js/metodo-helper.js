@@ -4,6 +4,26 @@
 import { METODO_DATA } from "../data/metodo-etapas.js";
 import { normalizarTexto } from "./utils.js";
 
+/**
+ * Cada ostinato se toca con los mismos ritmos: los de las Etapas 2 a 6, numerados de corrido (1 a 78) como en el Método.
+ * El ref es el de su link: `sil3-r67` es el r67 con "Silencio en la 3ª". Los bloques dicen de qué etapa viene cada uno.
+ */
+function desplegarOstinatos(mod) {
+  const ritmos = mod.ritmosDeCadaOstinato;
+  const etapas = METODO_DATA.modulos.filter((m) => m.items?.some((it) => ritmos.includes(it.ref)));
+  const deBaja = new Map(etapas.flatMap((m) => m.items).filter((it) => it.baja).map((it) => [it.ref, { baja: it.baja }]));
+  mod.grupos = mod.items.map(({ ref, n, nombre }) => ({
+    ref, n, nombre, items: ritmos.map((r, i) => ({ ref: `${ref.replace("ostinato-", "")}-${r}`, n: i + 1, ...deBaja.get(r) }))
+  }));
+  mod.bloques = etapas.map((m) => {
+    const lugares = m.items.map((it) => ritmos.indexOf(it.ref)).filter((i) => i >= 0);
+    return { nombre: m.nombre, desde: Math.min(...lugares) + 1, hasta: Math.max(...lugares) + 1 };
+  });
+  Object.assign(mod, { tipo: "grupos", unidad: "ritmo", unidadGrupo: "ostinato" });
+  delete mod.items;
+}
+desplegarOstinatos(METODO_DATA.modulos.find((m) => m.ritmosDeCadaOstinato));
+
 export const modulosById = new Map();
 export const itemsByRef = new Map();
 export const gruposByRef = new Map();
@@ -160,6 +180,18 @@ export function vistoDelModulo(mod, marcasMap) {
   };
 }
 
+/** Junta los números seguidos que le salen: "1 a 18". Es para los ostinatos, que llegan a 78. */
+export function enTramos(vistos) {
+  const tramos = [];
+  for (const v of vistos) {
+    const ultimo = tramos.at(-1);
+    const sigue = ultimo && [v, ultimo.at(-1)].every((x) => x.estado === "bien" && !x.nota) && ultimo.at(-1).n === v.n - 1;
+    if (sigue) ultimo.push(v);
+    else tramos.push([v]);
+  }
+  return tramos.flatMap((t) => (t.length < 4 ? t : [{ ...t[0], n: `${t[0].n} a ${t.at(-1).n}` }]));
+}
+
 /** Lo que un alumno tenía marcado y se borró del Método: [{ ref, nombre }]. */
 export function retiradosDelMetodo(marcasMap) {
   const deBaja = [...itemsByRef.values()]
@@ -259,37 +291,13 @@ export function resolverAccionMetodo(accion) {
     };
   }
 
-  // 3) Bloque de una lista (atajo -> guarda marca por cada ítem del tramo)
+  // 3) Un bloque de adentro: guarda una marca por cada ejercicio
   if (alcance === "bloque") {
-    if (mod.tipo === "grupos") {
-      // Si el modelo usó alcance "bloque" para Etapa 10 (que usa grupos), redirigimos limpio
-      return resolverAccionMetodo({ ...accion, alcance: "grupo", grupo: accion.grupo || parseInt(accion.bloqueLista, 10) });
-    }
-    if (!mod.bloques || mod.bloques.length === 0) {
-      return { ok: false, error: `${nombreModuloConNumero(mod)} no tiene bloques definidos` };
-    }
-    const q = normalizarTexto(String(accion.bloqueLista ?? accion.grupo ?? ""));
-    let bloqueObj = null;
-    const numBloque = parseInt(q.replace(/bloque/g, "").trim(), 10);
-    if (!Number.isNaN(numBloque) && numBloque >= 1 && numBloque <= mod.bloques.length && /^\d+$/.test(q.replace(/bloque/g, "").trim())) {
-      bloqueObj = mod.bloques[numBloque - 1];
-    } else {
-      bloqueObj = mod.bloques.find((b) => normalizarTexto(b.nombre).includes(q) || q.includes(normalizarTexto(b.nombre)));
-    }
-    if (!q || !bloqueObj) {
-      return { ok: false, error: `No encontré el bloque "${accion.bloqueLista}" en ${nombreModuloConNumero(mod)}` };
-    }
-    const marcas = [];
-    for (const it of mod.items) {
-      if (it.baja) continue;
-      if (it.n < bloqueObj.desde || it.n > bloqueObj.hasta) continue;
-      if (menos.includes(it.n)) {
-        marcas.push({ ref: it.ref, estado: menosEstado, nota: menosNota });
-      } else {
-        marcas.push({ ref: it.ref, estado, nota });
-      }
-    }
-    return { ok: true, modulo: mod, limpiarRefs: [], marcas };
+    const bloque = mod.bloques?.[accion.bloqueLista - 1];
+    const lista = mod.tipo === "grupos" ? mod.grupos.find((g) => g.n === accion.grupo) : mod;
+    if (!bloque || !lista) return { ok: false, error: `No existe el bloque ${accion.bloqueLista} en ${nombreModuloConNumero(mod)}` };
+    const refs = activos(lista.items).filter((it) => it.n >= bloque.desde && it.n <= bloque.hasta).map((it) => it.ref);
+    return { ok: true, modulo: mod, limpiarRefs: refs, marcas: refs.map((ref) => ({ ref, estado, nota })) };
   }
 
   // 4) Ítems específicos ("ritmos")
@@ -338,7 +346,8 @@ export function generarResumenParaIA() {
         const nombres = activos(g.items).filter((i) => i.nombre).map((i) => `${i.n}=${i.nombre}`).join("; ");
         return `${g.n}:${g.nombre}(1..${activos(g.items).length})${nombres && ` [${nombres}]`}`;
       };
-      lineas.push(`- id="${mod.id}" | ${pref}: ${mod.nombre} | ${mod.grupos.length} ${mod.unidadGrupo}s con sus ${mod.unidad}s: ${mod.grupos.map(deGrupo).join(", ")} | alias: ${aliases}`);
+      const deEtapas = mod.bloques ? ` | en cada ${mod.unidadGrupo}: ${mod.bloques.map((b) => `${b.nombre}(${b.desde}-${b.hasta})`).join(", ")}` : "";
+      lineas.push(`- id="${mod.id}" | ${pref}: ${mod.nombre} | ${mod.grupos.length} ${mod.unidadGrupo}s con sus ${mod.unidad}s: ${mod.grupos.map(deGrupo).join(", ")}${deEtapas} | alias: ${aliases}`);
     } else {
       const bloquesTxt = mod.bloques
         ? " | bloques: " + mod.bloques.map((b, idx) => `${idx + 1}:${b.nombre}(${b.desde}-${b.hasta})`).join(", ")

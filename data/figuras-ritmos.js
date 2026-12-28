@@ -2,6 +2,7 @@
 // si allá cambia un ritmo o se suma uno, se copia acá. Una prueba avisa si a alguno le falta la suya.
 // Un signo por lugar y un espacio entre pulsos: "xx xx xx xx" son corcheas, "xxx" tresillos y "xxxx" semicorcheas.
 // platillo: x cerrado, o abierto. tambor: t, s suave, c chancha. bombo: b. manos: D derecha, I izquierda.
+// De los ostinatos va un solo pulso del platillo: el tambor y el bombo salen de cada ritmo de las Etapas 2 a 6 (golpesDe, en js/figura.js).
 
 export const FIGURAS_RITMOS = {
   c1: { platillo: ". .", tambor: "c t", bombo: ". ." },
@@ -88,13 +89,13 @@ export const FIGURAS_RITMOS = {
   r62: { platillo: "xx xx xx xx", tambor: ".. .t .. .t", bombo: "bb .. bb .." },
   r63: { platillo: "xx xx xx xx", tambor: ".. .t .. tt", bombo: "b. .. b. .." },
   r67: { platillo: "xx xx xx xx", tambor: ".. t. .. t.", bombo: ".b .b .b .b" },
-  "ostinato-negras": { platillo: "x. x. x. x.", tambor: ".. t. .. t.", bombo: "b. .. b. .." },
-  "ostinato-y": { platillo: ".x .x .x .x", tambor: ".. t. .. t.", bombo: "b. .. b. .." },
-  "ostinato-semis": { platillo: "xxxx xxxx xxxx xxxx", tambor: ".... t... .... t...", bombo: "b... .... b... ...." },
-  "ostinato-sil4": { platillo: "xxx. xxx. xxx. xxx.", tambor: ".... t... .... t...", bombo: "b... .... b... ...." },
-  "ostinato-sil3": { platillo: "xx.x xx.x xx.x xx.x", tambor: ".... t... .... t...", bombo: "b... .... b... ...." },
-  "ostinato-sil2": { platillo: "x.xx x.xx x.xx x.xx", tambor: ".... t... .... t...", bombo: "b... .... b... ...." },
-  "ostinato-dos": { platillo: "xx.. xx.. xx.. xx..", tambor: ".... t... .... t...", bombo: "b... .... b... ...." },
+  "ostinato-negras": { platillo: "x." },
+  "ostinato-y": { platillo: ".x" },
+  "ostinato-semis": { platillo: "xxxx" },
+  "ostinato-sil4": { platillo: "xxx." },
+  "ostinato-sil3": { platillo: "xx.x" },
+  "ostinato-sil2": { platillo: "x.xx" },
+  "ostinato-dos": { platillo: "xx.." },
   r1421: { platillo: "xxxx xxxx xxxx xxxx", tambor: ".... t... .... t...", bombo: "b... ...b b... ...b" },
   r1422: { platillo: "xxxx xxxx xxxx xxxx", tambor: ".... t... .... t...", bombo: "b... ...b b.b. ...b" },
   r1423: { platillo: "xxxx xxxx xxxx xxxx", tambor: ".... t... .... t...", bombo: "b..b ...b b.b. ...b" },
