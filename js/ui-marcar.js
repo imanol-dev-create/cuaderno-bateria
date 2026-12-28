@@ -15,7 +15,7 @@ const TITULOS = { "En el 4": "Ocupan solo el 4", "Desde el 3": "Ocupan el 3 y el
 const DEL_METODO = BLOQUES.filter((b) => b.id !== "repertorio");
 
 let conAclaraciones = null; // El módulo que tiene abiertas las aclaraciones
-let abierto = { alumno: null }; // Qué etapa y qué frase, bloque o figura se están marcando: { etapa: "shuffle", fills: 3 }
+let abierto = { alumno: null }; // Qué se está marcando: { ritmos: "bombo-semis", "bombo-semis": "bombo-f3", estilos: "jazz" }
 let dibujado = { id: null, estados: new Map() }; // Cómo estaba cada número la última vez, para que se note el que cambió
 
 export function vistaMarcar(app) {
@@ -25,9 +25,7 @@ export function vistaMarcar(app) {
   const pestanas = el("nav", { className: "pestanas", "aria-label": "Partes del Método" }, DEL_METODO.map((b) =>
     el("a", { className: `boton boton-bloque bloque--${b.id}`, href: `#/${a.id}/marcar/${b.id}`, "aria-current": b === bloque ? "page" : null }, b.nombre)));
 
-  const categorias = METODO_DATA.categorias
-    .map((c) => ({ nombre: c.nombre, modulos: c.modulos.map((id) => modulosById.get(id)).filter((m) => bloqueDeModulo(m) === bloque.id && ejerciciosDe(m).length > 0) }))
-    .filter((c) => c.modulos.length > 0);
+  const modulos = METODO_DATA.categorias.flatMap((c) => c.modulos).map((id) => modulosById.get(id)).filter((m) => bloqueDeModulo(m) === bloque.id && ejerciciosDe(m).length > 0);
 
   const vista = el("div", { className: "grande" },
     cabezaGrande(app, a, "Marcar lo que sabe", pestanas),
@@ -35,11 +33,9 @@ export function vistaMarcar(app) {
       el("span", { className: "pad pad--bien" }, "1"), "Un clic: lo sabe",
       el("span", { className: "pad pad--proceso" }, "1"), "Dos: lo vimos, pero todavía no le sale",
       el("span", { className: "pad pad--nada" }, "1"), "Tres: se borra"),
-    bloque.id === "ritmos"
-      ? porEtapa(app, a, categorias.flatMap((c) => c.modulos), marcas)
-      : categorias.map((c) => el("section", { className: "categoria" },
-        categorias.length > 1 && el("h2", null, c.nombre),
-        el("div", { className: "tablero" }, c.modulos.map((m) => tarjeta(app, a, m, marcas))))),
+    bloque.id === "breaks"
+      ? el("div", { className: "tablero" }, modulos.map((m) => tarjeta(app, a, m, marcas)))
+      : deAUno(app, a, bloque.id, modulos, marcas),
     fueraDelMetodo(app, a, bloque.id, marcas));
   golpear(vista, a.id);
   return vista;
@@ -75,12 +71,12 @@ function contar(items, marcas) {
   return { total: items.length, vistos: estados.filter((e) => e !== "nada").length, saben: estados.filter((e) => e === "bien").length };
 }
 
-/** Ritmos: las etapas arriba y, abajo, la que está abierta. */
-function porEtapa(app, a, modulos, marcas) {
-  const botones = elegir(app, a, "etapa", modulos.map((m) => ({ id: m.id, n: m.num, nombre: m.nombre, ...contar(ejerciciosDe(m), marcas) })));
+/** Las etapas, los estilos o las partes de Técnica arriba y, abajo, lo que está abierto. */
+function deAUno(app, a, bloque, modulos, marcas) {
+  const botones = elegir(app, a, bloque, modulos.map((m) => ({ id: m.id, n: m.num, nombre: m.nombre, ...contar(ejerciciosDe(m), marcas) })));
   return el("section", { className: "categoria" },
     el("div", { className: "tarjeta elegir-etapa" }, botones),
-    el("div", { className: "tablero" }, tarjeta(app, a, modulosById.get(abierto.etapa), marcas)));
+    el("div", { className: "tablero" }, tarjeta(app, a, modulosById.get(abierto[bloque]), marcas)));
 }
 
 const ejerciciosDe = (mod) => activos(mod.items || mod.grupos.flatMap((g) => g.items));
@@ -92,10 +88,11 @@ function tarjeta(app, a, mod, marcas) {
 
   const unPad = (item, grupo, titulo = "") => {
     const { estado, nota, heredado } = obtenerEstadoEfectivo(item.ref, marcas);
-    const sinTitulo = item.nombre?.split(" · ").filter((x) => x.toLowerCase() !== titulo.toLowerCase()).join(" · "); // Sin repetir el título de arriba
-    const nombre = [sinTitulo, item.detalle].filter(Boolean).join(" · ");
+    const repetido = (x, i) => x.toLowerCase() === titulo.toLowerCase() && (i === 0 || item.parte); // Lo que ya dice el título de arriba
+    const sinTitulo = item.nombre?.split(" · ").filter((x, i) => !repetido(x, i)).join(" · ");
     const figura = figuraDe(item.ref);
-    return boton(`pad pad--${estado} ${nombre ? "pad--nombre" : ""} ${figura ? "pad--figura" : ""}`, [el("b", null, item.n), nombre && el("span", null, nombre), figura],
+    const nombre = [sinTitulo, !figura && item.detalle].filter(Boolean).join(" · "); // El detalle son las manos, que ya están en el dibujo
+    return boton(`pad pad--${estado} ${item.nombre ? "pad--nombre" : ""} ${figura ? "pad--figura" : ""}`, [el("b", null, item.n), item.nombre && el("span", null, nombre), figura],
       () => marcar({ alcance: "ritmos", grupo, numeros: [item.n], estado: SIGUIENTE[estado], nota: heredado ? "" : nota }),
       { "data-foco": item.ref, "data-estado": estado, title: NOMBRE_ESTADO[estado], "aria-label": `${item.n}${item.nombre ? ` ${item.nombre}` : ""}, ${NOMBRE_ESTADO[estado]}` });
   };
@@ -133,10 +130,7 @@ function tarjeta(app, a, mod, marcas) {
       parte(b.nombre, activos(mod.items).filter((it) => it.n >= b.desde && it.n <= b.hasta), { alcance: "bloque", bloqueLista: String(i + 1) })));
   } else cuerpo = el("div", { className: "pads" }, activos(mod.items).map((it) => unPad(it)));
 
-  // Cuánto lugar necesita: los que tienen nombres o figuras ocupan más
-  const conNombres = !mod.grupos && mod.items.some((it) => it.nombre) ? mod.items.length : 0;
-  const ancho = mod.grupos || conNombres > 20 || cuerpo.querySelector(".figura") ? "modulo--ancho" : conNombres > 8 ? "modulo--doble" : "";
-  return el("article", { className: `tarjeta modulo ${ancho}` },
+  return el("article", { className: "tarjeta modulo modulo--ancho" },
     el("div", { className: "modulo__cabeza" },
       mod.num && el("span", { className: "modulo__etapa" }, mod.num),
       el("h3", null, mod.nombre),

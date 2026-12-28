@@ -1,10 +1,14 @@
-// El dibujo de cada break y de cada ritmo, en chico y con los colores del Método.
-// Los breaks van con barras, silencios y manos; los ritmos, con la cuenta arriba y un renglón para cada cosa.
+// El dibujo de cada ejercicio, en chico y con los colores del Método.
+// Los breaks van con barras, silencios y manos; los ritmos y los estilos, con la cuenta arriba y un renglón para cada cosa;
+// la técnica, con un círculo por golpe y la letra de la mano.
 
 import { FIGURAS } from "../data/figuras.js";
+import { FIGURAS_ESTILOS } from "../data/figuras-estilos.js";
 import { FIGURAS_RITMOS } from "../data/figuras-ritmos.js";
+import { FIGURAS_TECNICA } from "../data/figuras-tecnica.js";
 
-const TAMBORES = { t: "tambor", s: "tambor suave", 1: "tom1", 2: "tom2", c: "chancha" };
+const CON_RENGLONES = { ...FIGURAS_RITMOS, ...FIGURAS_ESTILOS, ...FIGURAS_TECNICA };
+const TAMBORES = { t: "tambor", s: "tambor suave", a: "tambor aro", 1: "tom1", 2: "tom2", c: "chancha" };
 const Y = { barra: 4, segunda: 9.5, tambor: 31, bombo: 53 };
 const ENTRE_PULSOS = 11;
 
@@ -20,9 +24,10 @@ const hechas = new Map(); // Cada figura se arma una sola vez
 /** El dibujo de ese ejercicio, o null si no tiene. En chiquito va sin las manos, que no se leerían. */
 export function figuraDe(ref, { manos = true } = {}) {
   const break_ = FIGURAS[ref];
-  if (!break_ && !FIGURAS_RITMOS[ref]) return null;
+  const figura = CON_RENGLONES[ref];
+  if (!break_ && !figura) return null;
   const clave = `${ref} ${manos}`;
-  if (!hechas.has(clave)) hechas.set(clave, break_ ? dibujar(break_, manos) : dibujarRitmo(FIGURAS_RITMOS[ref]));
+  if (!hechas.has(clave)) hechas.set(clave, break_ ? dibujar(break_, manos) : figura.golpes ? dibujarTecnica(figura) : dibujarRitmo(figura));
   return hechas.get(clave).cloneNode(true);
 }
 
@@ -39,40 +44,165 @@ export function figuraDelGrupo(refs) {
   return iguales(primero) ? dibujarRitmo({ bombo: primero(figuras[0]) }) : null;
 }
 
-const ANCHO_LUGAR = { 1: 30, 2: 20, 3: 18, 4: 16 }; // Según cuántos lugares tiene el pulso
+const ANCHO_LUGAR = { 1: 30, 2: 20, 3: 18, 4: 16, 6: 16 }; // Según cuántos lugares tiene el pulso
+const VACIO = /[. |]/;
 
-function dibujarRitmo({ platillo = "", tambor = "", bombo = "", manos = "" }) {
-  const pulsos = bombo.split(" ");
-  const porPulso = pulsos[0].length;
-  const paso = ANCHO_LUGAR[porPulso];
-  const lugares = pulsos.flatMap((_, p) => Array.from({ length: porPulso }, (__, i) => ({ p, i, letra: p * (porPulso + 1) + i, x: 10 + p * (porPulso * paso + 8) + i * paso })));
-  const partes = [];
-  let y = 12;
-
-  for (const { p, i, x } of lugares) {
-    if (i === 0) partes.push(svg("text", { x, y }, p + 1));
-    else if (i * 2 === porPulso) partes.push(svg("text", { class: "figura__y", x, y }, "y"));
+/** Dónde va cada lugar de un renglón como "xx xx | xx xx", y dónde caen las barras de compás. */
+function repartir(renglon) {
+  const lugares = [];
+  const barras = [];
+  let [x, letra, compas, pulso] = [10, 0, 0, 0];
+  for (const parte of renglon.split(" ")) {
+    if (parte === "|") {
+      barras.push(x - 6);
+      x += 14;
+      compas += 1;
+      pulso = 0;
+    } else {
+      const paso = ANCHO_LUGAR[parte.length];
+      for (let i = 0; i < parte.length; i++) lugares.push({ letra: letra + i, x: x + i * paso, compas, pulso, i, porPulso: parte.length });
+      x += parte.length * paso + 8;
+      pulso += 1;
+    }
+    letra += parte.length + 1;
   }
-  const renglones = [[platillo, 13, dibujoDePlatillo], [tambor, 17, (t, x, alto) => dibujoDeTambor(TAMBORES[t], x, alto)], [bombo, 18, (_, x, alto) => dibujoDeBombo(x, alto)]]
-    .filter(([golpes]) => /[^. ]/.test(golpes) || (golpes && /x|o/.test(platillo))); // Con platillo van siempre los tres renglones
+  return { lugares, barras };
+}
+
+/** Lo que se dice arriba de cada lugar: 1 y 2 y…, o la cuenta propia del ritmo, que arranca de nuevo en cada compás. */
+function dibujarCuenta(lugares, y, cuenta, acentos = "") {
+  const propia = cuenta?.split(" ");
+  const enCompas = (l) => lugares.filter((o) => o.compas === l.compas).indexOf(l);
+  const cada = propia && lugares.length / (lugares.at(-1).compas + 1) / propia.length;
+  return lugares.flatMap((l) => {
+    const dice = propia ? propia[enCompas(l) / cada] : l.i === 0 ? l.pulso + 1 : l.i * 2 === l.porPulso ? "y" : undefined;
+    if (dice === undefined) return [];
+    return [
+      ...(acentos[l.letra] === "^" ? [svg("rect", { class: "figura__marca", x: l.x - 9.5, y: y - 12, width: 19, height: 16, rx: 4 })] : []),
+      svg("text", { class: /[y·]/.test(dice) ? "figura__y" : "", x: l.x, y }, dice)
+    ];
+  });
+}
+
+const dibujoDeBarra = (x, y) => svg("path", { class: "figura__compas", d: `M${x} 2V${y}` });
+
+function dibujarRitmo({ platillo = "", tambor = "", bombo = "", pie = "", manos = "", cuenta, acentos }) {
+  const { lugares, barras } = repartir(platillo || tambor || bombo);
+  let y = 12;
+  const partes = dibujarCuenta(lugares, y, cuenta, acentos);
+  const renglones = [
+    [platillo, 13, dibujoDePlatillo],
+    [tambor, 17, (t, x, alto) => dibujoDeTambor(TAMBORES[t], x, alto)],
+    [bombo, 18, (b, x, alto) => dibujoDeBombo(x, alto, b === "B")],
+    [pie, 18, (_, x, alto) => dibujoDePie(x, alto)]
+  ].filter(([golpes]) => /[^. |]/.test(golpes) || (golpes && /x|o/.test(platillo))); // Con hi-hat van siempre los tres renglones
   renglones.forEach(([golpes, alto, dibujo], r) => {
     y += alto;
     for (const { letra, x } of lugares) {
-      if (golpes[letra] !== ".") partes.push(dibujo(golpes[letra], x, y));
+      if (!VACIO.test(golpes[letra])) partes.push(dibujo(golpes[letra], x, y));
       else if (r > 0 || renglones.length === 1) partes.push(svg("circle", { class: "figura__nada", cx: x, cy: y, r: 1.2 }));
     }
   });
+  if (bombo.includes("B")) y += 8;
   if (manos) {
-    y += 21;
-    for (const { letra, x } of lugares) partes.push(svg("text", { x, y }, manos[letra]));
+    y += bombo ? 21 : 24;
+    for (const { letra, x } of lugares) if (!VACIO.test(manos[letra])) partes.push(svg("text", { x, y }, manos[letra]));
     y -= 6;
   }
+  partes.push(...barras.map((x) => dibujoDeBarra(x, y + 8)));
   return enSvg(lugares.at(-1).x + 10, y + 10, partes, "figura--ritmo");
 }
 
+const FILAS = [[/[Dd]/, "D"], [/[Ii]/, "I"], [/[Bdi]/, "B"]]; // Derecha, izquierda y bombo, cada uno en su renglón
+const ANCHO_GOLPE = 17;
+
+/** Técnica: cada golpe es un círculo con su letra. Los grupos, las frases y los pasos de una escalera van en recuadros. */
+function dibujarTecnica({ golpes, acentos = "", frases = "" }) {
+  const [conPasos, conGrupos] = [golpes.includes(">"), golpes.includes("[")];
+  const filas = FILAS.filter(([, letra]) => (letra === "B" ? /[Bdi]/ : /[DIdi]/).test(golpes));
+  const alto = acentos ? 23 : 18;
+  const arriba = conPasos || conGrupos ? 0 : 14;
+  const y = (fila) => arriba + (acentos ? 18 : 12) + fila * alto;
+  const abajo = y(filas.length - 1) + 11;
+  const lugares = [];
+  const partes = [];
+  const recuadro = (desde, hasta, par) => svg("rect", { class: `figura__recuadro ${par ? "par" : ""}`, x: desde, y: arriba + 1, width: hasta - desde, height: abajo - arriba - 1, rx: 5 });
+
+  let x = conPasos ? 3 : 1;
+  let [desde, compas, pulso, i] = [0, 0, 0, 0];
+  const cerrar = () => partes.push(recuadro(desde, x + 2));
+  [...golpes].forEach((golpe, letra) => {
+    if (golpe === " ") {
+      x += 8;
+      pulso += 1;
+      i = 0;
+    } else if (golpe === "|") {
+      partes.push(dibujoDeBarra(x + 1, abajo));
+      x += 2;
+      compas += 1;
+      pulso = -1;
+    } else if (golpe === "[") {
+      desde = x;
+      x += 2;
+    } else if (golpe === "]") {
+      cerrar();
+      x += 5;
+    } else if (golpe === ">") {
+      x -= 8;
+      cerrar();
+      partes.push(svg("path", { class: "figura__sigue", d: `M${x + 8} ${abajo / 2 - 5}l5 5.5l-5 5.5` }));
+      x += 11;
+      desde = x + 6;
+    } else {
+      lugares.push({ letra, golpe, x: x + ANCHO_GOLPE / 2, compas, pulso, i, porPulso: golpes.split(" ")[0].length });
+      x += ANCHO_GOLPE;
+      i += 1;
+    }
+  });
+  if (conPasos) cerrar();
+  let primero = 0;
+  frases.split(" ").filter(Boolean).map(Number).forEach((cuantos, n) => {
+    partes.push(recuadro(lugares[primero].x - 8.5, lugares[primero + cuantos - 1].x + 8.5, n % 2));
+    primero += cuantos;
+  });
+  if (arriba) partes.push(...dibujarCuenta(lugares, 12));
+  filas.forEach(([suena, letra], fila) => {
+    for (const l of lugares) {
+      if (suena.test(l.golpe)) partes.push(dibujoDeGolpe(letra, l.x, y(fila), acentos && (acentos[l.letra] === "^" ? "fuerte" : "suave")));
+      else partes.push(svg("circle", { class: "figura__nada", cx: l.x, cy: y(fila), r: 1.2 }));
+    }
+  });
+  return enSvg(x + 3, abajo + 2, partes, "figura--ritmo");
+}
+
+function dibujoDeGolpe(letra, x, y, fuerza) {
+  return svg("g", { class: `figura__golpe golpe--${letra} ${fuerza}`, transform: `translate(${x} ${y})` },
+    svg("circle", { r: fuerza === "suave" ? 6.6 : 7.7 }),
+    svg("text", { y: 3.9 }, letra),
+    ...(fuerza === "fuerte" ? [dibujoDeAcento(-12.5)] : []));
+}
+
+const dibujoDeAcento = (y) => svg("path", { d: `M-3.4 ${y - 2.6}L3.6 ${y}L-3.4 ${y + 2.6}` });
+
+/** Hi-hat cerrado y abierto, ride, campana del ride y crash. */
 function dibujoDePlatillo(golpe, x, y) {
-  const plato = (dy) => svg("ellipse", { cy: dy, rx: 7, ry: 2.3 });
-  return svg("g", { class: "figura__platillo", transform: `translate(${x} ${y})` }, ...(golpe === "o" ? [plato(3.2), svg("g", { transform: "rotate(-16)" }, plato(-3.6))] : [plato(0), svg("path", { d: "M0 -2.3V-4.6" })]));
+  const plato = (dy, rx = 7, ry = 2.3) => svg("ellipse", { cy: dy, rx, ry });
+  const girado = (...partes) => svg("g", { transform: "rotate(-16)" }, ...partes);
+  const campana = (r) => svg("path", { d: `M${-r} -1.4a${r} ${r} 0 0 1 ${2 * r} 0` });
+  const partes = {
+    x: () => [plato(0), svg("path", { d: "M0 -2.3V-4.6" })],
+    o: () => [plato(3.2), girado(plato(-3.6))],
+    r: () => [girado(campana(2.6), plato(0.4, 7.6, 2.4))],
+    c: () => [girado(campana(4.4), plato(0.4, 7.6, 2.4))],
+    "!": () => [girado(plato(1, 8.6, 2.9)), svg("path", { d: "M-5.5 -4.2L-7.4 -8M0 -4.8V-9M5.5 -5.8L7.4 -9.4" })]
+  };
+  return svg("g", { class: `figura__platillo ${golpe === "!" ? "crash" : ""}`, transform: `translate(${x} ${y})` }, ...partes[golpe]());
+}
+
+/** El hi-hat que se pisa. */
+function dibujoDePie(x, y) {
+  return svg("g", { class: "figura__pie", transform: `translate(${x} ${y})` },
+    svg("ellipse", { cy: -4, rx: 7, ry: 2.3 }), svg("path", { d: "M0 -1.7V3M-5 6.2L5 2.2" }));
 }
 
 function dibujar({ golpes, bombo, manos, seisillos }, conManos) {
@@ -144,13 +274,14 @@ function silencio(x, deSemi) {
     svg("path", { d: trazo }), ...puntos.map(([cx, cy]) => svg("circle", { cx, cy, r: 3 })));
 }
 
-function dibujoDeBombo(x, y) {
-  return svg("g", { class: "figura__bombo", transform: `translate(${x} ${y})` }, svg("circle", { r: 7.6 }), svg("circle", { r: 3 }));
+function dibujoDeBombo(x, y, conAcento) {
+  return svg("g", { class: "figura__bombo", transform: `translate(${x} ${y})` }, svg("circle", { r: 7.6 }), svg("circle", { r: 3 }), ...(conAcento ? [dibujoDeAcento(13)] : []));
 }
 
 function dibujoDeTambor(clase, x, y) {
   return svg("g", { class: `figura__tambor ${clase}`, transform: `translate(${x} ${y})${clase.includes("suave") ? " scale(0.72)" : ""}` },
     ...(clase === "chancha" ? [svg("path", { class: "patas", d: "M-6 6L-7.2 11.5M6 6L7.2 11.5" })] : []),
     svg("path", { d: "M-7.6 -3V5a7.6 3.3 0 0 0 15.2 0V-3" }),
-    svg("ellipse", { cy: -3, rx: 7.6, ry: 3.3 }));
+    svg("ellipse", { cy: -3, rx: 7.6, ry: 3.3 }),
+    ...(clase.includes("aro") ? [svg("path", { class: "palo", d: "M-7 0.5L9.5 -7.5" })] : []));
 }

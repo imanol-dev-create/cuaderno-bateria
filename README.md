@@ -8,7 +8,7 @@ Está publicada en <https://imanol-dev-create.github.io/cuaderno-bateria/>. No c
 
 ## Cómo se usa
 
-- **Marcar lo que sabe:** el Método completo para tildar, con los mismos bloques y números. Un clic: lo sabe. Dos: lo vimos, pero todavía no le sale. Tres: se borra. *Todo* marca un bloque o una frase entera. Se guarda solo. En Ritmos y en Breaks cada botón muestra el dibujo, con los colores del Método. Ritmos va por etapas: arriba las 16 y abajo la que se toca (se abre sola la última donde el alumno tiene algo). Fills, Bombo en semis y Tambor en semis tienen un paso más: se elige la figura, la frase o el bloque, y abajo salen sus ritmos.
+- **Marcar lo que sabe:** el Método completo para tildar, con los mismos bloques y números. Un clic: lo sabe. Dos: lo vimos, pero todavía no le sale. Tres: se borra. *Todo* marca un bloque o una frase entera. Se guarda solo. Cada botón muestra el dibujo, con los colores del Método. En Ritmos, Estilos y Técnica, arriba se elige la etapa, el estilo o la parte y abajo aparece esa sola (se abre la última donde el alumno tiene algo). Fills, Bombo en semis y Tambor en semis tienen un paso más: se elige la figura, la frase o el bloque, y abajo salen sus ritmos.
 - **Canciones:** escribir, pegar o dictar una o muchas. Corrige los nombres mal escritos; si son varias, las muestra para revisar antes de sumarlas.
 - **Datos:** lo que todavía no se sabe de un alumno está en amarillo, con la pregunta para hacerle. Las fechas llevan solo números y saltan solas del día al mes y al año; duración, batería y nivel son botones. Con *Enter* se pasa a lo próximo que falta, o se cuenta todo junto arriba y se completan solos.
 - **Preguntar:** «¿quiénes tocan Flaca?», «¿cuántos alumnos tengo los jueves?», «¿cómo paso a un alumno a otro día?». No guarda nada: si se le pide un cambio, explica cómo hacerlo.
@@ -30,11 +30,11 @@ La clave se consigue en [Google AI Studio](https://aistudio.google.com/apikey) (
 | `css/styles.css` | Todo lo visual. Un color por bloque: repertorio rosado, breaks amarillo |
 | `data/reglas-ia.js` | Modelos de Google y las instrucciones de las tres tareas de la IA |
 | `data/metodo-etapas.js` | Los 33 módulos y 733 ejercicios del Método |
-| `data/figuras.js`, `data/figuras-ritmos.js` | El dibujo de cada break y de cada ritmo, golpe por golpe, copiado del Método |
+| `data/figuras.js`, `data/figuras-ritmos.js`, `data/figuras-estilos.js`, `data/figuras-tecnica.js` | El dibujo de cada ejercicio, golpe por golpe, copiado del Método |
 | `data/catalogo-canciones.js` | Canciones conocidas, para escribir bien los títulos |
 | `js/ficha.js` | Qué es una ficha y cómo cambia: marcas del Método, canciones y datos |
 | `js/metodo-helper.js` | Qué números vio un alumno y en qué columna van |
-| `js/figura.js` | Dibuja los breaks y los ritmos |
+| `js/figura.js` | Hace los dibujos |
 | `js/storage.js` | Guardado en el navegador y backups |
 | `js/ia.js`, `js/dictado.js` | Conexión con Gemini y micrófono |
 | `js/app.js` | Arranque, navegación, guardar y deshacer |
@@ -48,7 +48,7 @@ La clave se consigue en [Google AI Studio](https://aistudio.google.com/apikey) (
 - **El Método se marca con clics y no pasa por la IA.** Hubo un chat general que anotaba todo y se sacó: entendía mal los bloques y los números.
 - **Cuando cambia el Método** (avisa Imanol) se compara con `data/metodo-etapas.js` y se actualiza ese archivo. Lo marcado va por el ID del Método (`r44`), no por el lugar:
   - *Cambió el orden:* se cambia `n`. Lo marcado sigue.
-  - *Ejercicio nuevo:* va con `desde` y la fecha. No aparece como sabido aunque el bloque estuviera entero. También va su dibujo, en `data/figuras.js` o `data/figuras-ritmos.js`.
+  - *Ejercicio nuevo:* va con `desde` y la fecha. No aparece como sabido aunque el bloque estuviera entero. También va su dibujo, en el `data/figuras…` que le toca (una prueba avisa si falta).
   - *Cambió un golpe:* se cambia en su dibujo.
   - *Ejercicio borrado:* no se saca de la lista, se le pone `baja` y la fecha. Las fichas que lo tenían muestran "Ya no está en el Método", con un botón para sacarlo.
   - *Pasó a otro bloque:* quien tenía el bloque viejo con "Todo" pierde esa marca. Hay que pasarla, y subir `DB_VERSION` y `SCHEMA_VERSION` (`js/storage.js`) para que se haga una sola vez, también con los backups viejos. Ejemplo: `separarFills` (`js/ficha.js`), de cuando Fills dejó de ser una lista de 46.

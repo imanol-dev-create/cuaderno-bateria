@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { FIGURAS } from "../data/figuras.js";
+import { FIGURAS_ESTILOS } from "../data/figuras-estilos.js";
 import { FIGURAS_RITMOS } from "../data/figuras-ritmos.js";
+import { FIGURAS_TECNICA } from "../data/figuras-tecnica.js";
 import { METODO_DATA } from "../data/metodo-etapas.js";
 import { bloqueDeModulo } from "../js/metodo-helper.js";
 
@@ -61,14 +63,36 @@ test("la figura que se ve en cada botón de Fills es la de un pulso, y aparece e
   }
 });
 
-test("cada ritmo tiene su dibujo, con todos los renglones del mismo largo", () => {
-  const ritmos = METODO_DATA.modulos.filter((m) => bloqueDeModulo(m) === "ritmos").flatMap((m) => m.items || m.grupos.flatMap((g) => g.items));
-  assert.deepEqual(Object.keys(FIGURAS_RITMOS), ritmos.map((it) => it.ref));
-  for (const [ref, { platillo, tambor, bombo, manos }] of Object.entries(FIGURAS_RITMOS)) {
-    const pulsos = (renglon) => renglon.split(" ").map((p) => p.length);
-    assert.ok([2, 4].includes(pulsos(bombo).length) && pulsos(bombo)[0] <= 4 && new Set(pulsos(bombo)).size === 1, ref);
-    for (const renglon of [platillo, tambor, manos ?? bombo]) assert.deepEqual(pulsos(renglon), pulsos(bombo), ref);
-    assert.match(`${platillo}|${tambor}|${bombo}|${manos ?? ""}`, /^[xo. ]+\|[tsc. ]+\|[b. ]+\|[DI. ]*$/, ref);
+const refsDe = (bloque) => METODO_DATA.modulos.filter((m) => bloqueDeModulo(m) === bloque).flatMap((m) => m.items || m.grupos.flatMap((g) => g.items)).map((it) => it.ref);
+const forma = (renglon) => renglon.replace(/[^ |>[\]]/g, "x"); // Dónde van los lugares, sin mirar qué suena en cada uno
+
+test("cada ritmo y cada estilo tiene su dibujo, con todos los renglones iguales de largos", () => {
+  const signos = { platillo: /^[xorc!. |]+$/, tambor: /^[tsa12c. |]+$/, bombo: /^[bB. |]+$/, pie: /^[p. |]+$/, manos: /^[DI. |]+$/, acentos: /^[\^. |]+$/ };
+  for (const [figuras, bloque] of [[FIGURAS_RITMOS, "ritmos"], [FIGURAS_ESTILOS, "estilos"]]) {
+    assert.deepEqual(Object.keys(figuras), refsDe(bloque));
+    for (const [ref, { cuenta, ...renglones }] of Object.entries(figuras)) {
+      const largo = forma(Object.values(renglones)[0]);
+      assert.match(largo, /^(x{1,4}|x{6})( \1)*( \| \1( \1)*)?$/, ref);
+      for (const [nombre, renglon] of Object.entries(renglones)) {
+        assert.match(renglon, signos[nombre], `${ref}, ${nombre}`);
+        assert.equal(forma(renglon), largo, `${ref}, ${nombre}`);
+      }
+      if (cuenta) assert.equal(largo.split(" | ")[0].replaceAll(" ", "").length % cuenta.split(" ").length, 0, ref);
+    }
+  }
+});
+
+test("cada ejercicio de Técnica tiene su dibujo, y es el mismo que dice su nombre", () => {
+  assert.deepEqual(Object.keys(FIGURAS_TECNICA).sort(), refsDe("tecnica").sort());
+  const letras = (texto) => texto.toUpperCase().replace(/[^DIB]/g, "");
+  for (const { ref, nombre, detalle } of METODO_DATA.modulos.filter((m) => bloqueDeModulo(m) === "tecnica").flatMap((m) => m.items)) {
+    const { golpes, acentos, frases } = FIGURAS_TECNICA[ref];
+    if (!golpes) continue;
+    assert.match(golpes, /^[DIBdi. |>[\]]+$/, ref);
+    if (acentos) assert.equal(forma(acentos), forma(golpes), ref);
+    if (frases) assert.equal(frases.split(" ").reduce((suma, n) => suma + Number(n), 0), golpes.replace(/[ |]/g, "").length, ref);
+    const manos = detalle || nombre.split(" · ").find((x) => /^[DIB]( [DIB])+$/.test(x));
+    if (manos) assert.ok(letras(golpes).startsWith(letras(manos)), `${ref}, ${manos}`);
   }
 });
 
