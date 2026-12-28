@@ -147,7 +147,7 @@ function aclaracion(v) {
 
 /** Los números de un módulo o de una frase: con su nombre al lado (y en grande, su figura), o sueltos y con las aclaraciones abajo. */
 function numeros(vistos, conNombres, entero) {
-  if (conNombres && vistos.some((v) => v.nombre)) {
+  if (conNombres && vistos.some((v) => v.nombre || (entero && figuraDe(v.ref)))) {
     const detalle = (v) => itemsByRef.get(v.ref).detalle || "";
     const figura = (v) => entero && figuraDe(v.ref);
     return juntarIguales(vistos, (v) => [v.nombre, detalle(v), aclaracion(v), figura(v) && v.ref].join("|")).map((g) =>

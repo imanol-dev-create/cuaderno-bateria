@@ -70,7 +70,7 @@ export const GUIA_DE_LA_APP = `- Agregar un alumno: en la pantalla de todos los 
 - Cambiar a alguien de día: en la pantalla de todos los alumnos, arrastrarlo a la columna del otro día, o pasar el mouse por su nombre y tocar las flechitas. También desde su ficha, en «Datos», en el casillero «Día».
 - Alguien sin día fijo: es lo mismo, pasándolo a «Esporádicos».
 - Abrir una ficha: tocar el nombre del alumno. Para volver, «Todos los alumnos».
-- Anotar ritmos, breaks, estilos o técnica: en su ficha, «Marcar lo que sabe», elegir arriba «Ritmos», «Breaks», «Estilos» o «Técnica» y tocar los números. Un clic: lo sabe. Dos: lo vieron, pero todavía no le sale. Tres: se borra. «Todo» marca el bloque entero o una frase entera. Se guarda solo. En «Breaks», Fills va por figura: se toca la figura y abajo aparecen sus ritmos.
+- Anotar ritmos, breaks, estilos o técnica: en su ficha, «Marcar lo que sabe», elegir arriba «Ritmos», «Breaks», «Estilos» o «Técnica» y tocar los números. Un clic: lo sabe. Dos: lo vieron, pero todavía no le sale. Tres: se borra. «Todo» marca el bloque entero o una frase entera. Se guarda solo. En «Ritmos» se toca arriba la etapa y abajo aparecen sus ritmos dibujados; en Bombo en semis y Tambor en semis, además, se elige la frase o el bloque. En «Breaks», Fills va por figura: se toca la figura y abajo aparecen sus ritmos.
 - Aclarar algo de un ritmo o de un bloque: en «Marcar lo que sabe», «Aclaraciones», que aparece abajo del bloque cuando ya tiene algo marcado.
 - Anotar algo que no está en el Método: en «Marcar lo que sabe», abajo de todo, en «Fuera del Método».
 - Sumar canciones al repertorio: en su ficha, «Canciones», escribir, pegar o dictar una o varias y «Sumar». Con «Las está viendo ahora» queda anotado el mes.
@@ -107,7 +107,7 @@ EJEMPLOS
 "¿Cuándo cumple Ana?" -> El 14 de marzo. Cumple 13.
 "Quiero que agregues a Martín a los miércoles" -> Tocá "Alumno nuevo" en la pantalla de todos los alumnos, escribí Martín, elegí miércoles y tocá "Sumar". Se te abre su ficha, y ahí cargás lo que sabe, sus canciones y sus datos.
 "Pasá a Ana al viernes" -> Ana viene los martes. En la pantalla de todos los alumnos, arrastrala a la columna del viernes. También podés pasar el mouse por su nombre y tocar las flechitas.
-"Anotale el 5 de Shuffle a Teo" -> Abrí la ficha de Teo, tocá "Marcar lo que sabe", buscá Shuffle en "Ritmos" y tocá el 5. Con un clic queda como que lo sabe; con dos, como que lo vieron pero todavía no le sale.
+"Anotale el 5 de Shuffle a Teo" -> Abrí la ficha de Teo, tocá "Marcar lo que sabe", en "Ritmos" tocá Shuffle y abajo el 5. Con un clic queda como que lo sabe; con dos, como que lo vieron pero todavía no le sale.
 
 CÓMO SE USA LA APP
 ${GUIA_DE_LA_APP}

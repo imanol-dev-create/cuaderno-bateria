@@ -3,7 +3,7 @@
 
 import { METODO_DATA } from "../data/metodo-etapas.js";
 import { BLOQUES, crearExtra, marcarMetodo, marcasDeAlumno } from "./ficha.js";
-import { figuraDe } from "./figura.js";
+import { figuraDe, figuraDelGrupo } from "./figura.js";
 import { activos, bloqueDeModulo, modulosById, obtenerEstadoEfectivo, urlMetodoParaRef, vistoDelModulo } from "./metodo-helper.js";
 import { cabezaGrande } from "./ui-ficha.js";
 import { boton, el } from "./utils.js";
@@ -15,7 +15,7 @@ const TITULOS = { "En el 4": "Ocupan solo el 4", "Desde el 3": "Ocupan el 3 y el
 const DEL_METODO = BLOQUES.filter((b) => b.id !== "repertorio");
 
 let conAclaraciones = null; // El módulo que tiene abiertas las aclaraciones
-let figuraAbierta = { alumno: null, n: 0 }; // La figura de Fills que se está marcando
+let abierto = { alumno: null }; // Qué etapa y qué frase, bloque o figura se están marcando: { etapa: "shuffle", fills: 3 }
 let dibujado = { id: null, estados: new Map() }; // Cómo estaba cada número la última vez, para que se note el que cambió
 
 export function vistaMarcar(app) {
@@ -35,9 +35,11 @@ export function vistaMarcar(app) {
       el("span", { className: "pad pad--bien" }, "1"), "Un clic: lo sabe",
       el("span", { className: "pad pad--proceso" }, "1"), "Dos: lo vimos, pero todavía no le sale",
       el("span", { className: "pad pad--nada" }, "1"), "Tres: se borra"),
-    categorias.map((c) => el("section", { className: "categoria" },
-      categorias.length > 1 && el("h2", null, c.nombre),
-      el("div", { className: "tablero" }, c.modulos.map((m) => tarjeta(app, a, m, marcas))))),
+    bloque.id === "ritmos"
+      ? porEtapa(app, a, categorias.flatMap((c) => c.modulos), marcas)
+      : categorias.map((c) => el("section", { className: "categoria" },
+        categorias.length > 1 && el("h2", null, c.nombre),
+        el("div", { className: "tablero" }, c.modulos.map((m) => tarjeta(app, a, m, marcas))))),
     fueraDelMetodo(app, a, bloque.id, marcas));
   golpear(vista, a.id);
   return vista;
@@ -53,6 +55,32 @@ function golpear(vista, id) {
     p.style.setProperty("--demora", `${Math.round(i * Math.min(22, 500 / cambiados.length))}ms`);
   });
   dibujado = { id, estados: new Map(pads.map((p) => [p.dataset.foco, p.dataset.estado])) };
+}
+
+/** Botones para elegir qué se marca: cada uno dice cuánto vio. Al entrar a un alumno se abre el último donde tiene algo: ahí está parado. */
+function elegir(app, a, clave, opciones) {
+  if (abierto.alumno !== a.id) abierto = { alumno: a.id };
+  abierto[clave] ??= (opciones.findLast((o) => o.vistos > 0) || opciones[0]).id;
+  return el("div", { className: `figuras ${opciones.length === 10 ? "figuras--de-a-cinco" : ""}` }, opciones.map((o) => boton(`figura-boton ${o.saben === o.total ? "figura-boton--entera" : ""}`,
+    [el("span", null, o.n && el("b", null, o.n), o.nombre), o.figura, o.vistos > 0 && el("small", null, `${o.vistos} de ${o.total}`)],
+    () => {
+      abierto[clave] = o.id;
+      app.pintar();
+    }, { "aria-expanded": String(abierto[clave] === o.id), "data-foco": `elegir-${o.id}` })));
+}
+
+/** Cuántos de esos ejercicios vio y cuántos le salen. */
+function contar(items, marcas) {
+  const estados = items.map((it) => obtenerEstadoEfectivo(it.ref, marcas).estado);
+  return { total: items.length, vistos: estados.filter((e) => e !== "nada").length, saben: estados.filter((e) => e === "bien").length };
+}
+
+/** Ritmos: las etapas arriba y, abajo, la que está abierta. */
+function porEtapa(app, a, modulos, marcas) {
+  const botones = elegir(app, a, "etapa", modulos.map((m) => ({ id: m.id, n: m.num, nombre: m.nombre, ...contar(ejerciciosDe(m), marcas) })));
+  return el("section", { className: "categoria" },
+    el("div", { className: "tarjeta elegir-etapa" }, botones),
+    el("div", { className: "tablero" }, tarjeta(app, a, modulosById.get(abierto.etapa), marcas)));
 }
 
 const ejerciciosDe = (mod) => activos(mod.items || mod.grupos.flatMap((g) => g.items));
@@ -80,33 +108,26 @@ function tarjeta(app, a, mod, marcas) {
       items[0].parte
         ? [...new Set(items.map((it) => it.parte))].map((tramo) => el("div", { className: "tramo" },
           el("p", null, tramo), el("div", { className: "pads" }, items.filter((it) => it.parte === tramo).map((it) => unPad(it, grupo, tramo)))))
-        : el("div", { className: "pads" }, items.map((it) => unPad(it, grupo, nombre))));
+        : el("div", { className: `pads ${grupo ? "pads--de-a-cuatro" : ""}` }, items.map((it) => unPad(it, grupo, nombre))));
   };
 
-  /** Fills: las figuras dibujadas arriba y, abajo, los ritmos de la que está abierta. */
-  const porFigura = () => {
-    const cuantos = (g, estados) => activos(g.items).filter((it) => estados.includes(obtenerEstadoEfectivo(it.ref, marcas).estado)).length;
-    const entera = (g) => cuantos(g, ["bien"]) === activos(g.items).length;
-    // Al entrar a un alumno se abre la última donde tiene algo: ahí está parado
-    if (figuraAbierta.alumno !== a.id) figuraAbierta = { alumno: a.id, n: (mod.grupos.findLast((g) => cuantos(g, ["bien", "proceso"]) > 0) || mod.grupos[0]).n };
-    const abierta = mod.grupos.find((g) => g.n === figuraAbierta.n);
-    const botones = mod.grupos.map((g) => {
-      const vistos = cuantos(g, ["bien", "proceso"]);
-      return boton(`figura-boton ${entera(g) ? "figura-boton--entera" : ""}`,
-        [el("span", null, el("b", null, g.n), g.nombre), figuraDe(g.items[0].ref), vistos > 0 && el("small", null, `${vistos} de ${activos(g.items).length}`)],
-        () => {
-          figuraAbierta = { alumno: a.id, n: g.n };
-          app.pintar();
-        }, { "aria-expanded": String(g === abierta), "data-foco": g.ref });
-    });
-    return el("div", { className: "por-figura" },
-      el("div", { className: "figuras" }, botones),
-      parte(abierta.nombre, activos(abierta.items), { alcance: "grupo", grupo: abierta.n }, abierta.n));
+  const grupoAbierto = () => mod.grupos.find((g) => g.ref === abierto[mod.id]);
+
+  /** Las figuras, las frases o los bloques dibujados arriba y, abajo, los ritmos del que está abierto. */
+  const porGrupo = () => {
+    const botones = elegir(app, a, mod.id, mod.grupos.filter((g) => activos(g.items).length > 0).map((g) => ({
+      id: g.ref,
+      n: mod.unidadGrupo === "figura" && g.n, // Las frases y los bloques ya lo dicen en el nombre
+      nombre: g.nombre,
+      figura: mod.unidadGrupo === "figura" ? figuraDe(g.items[0].ref) : figuraDelGrupo(g.items.map((it) => it.ref)),
+      ...contar(activos(g.items), marcas)
+    })));
+    const g = grupoAbierto();
+    return el("div", { className: "por-figura" }, botones, parte(g.nombre, activos(g.items), { alcance: "grupo", grupo: g.n }, g.n));
   };
 
   let cuerpo;
-  if (mod.unidadGrupo === "figura") cuerpo = porFigura();
-  else if (mod.grupos) cuerpo = el("div", { className: "partes" }, mod.grupos.filter((g) => activos(g.items).length > 0).map((g) => parte(g.nombre, activos(g.items), { alcance: "grupo", grupo: g.n }, g.n)));
+  if (mod.grupos) cuerpo = porGrupo();
   else if (mod.bloques?.length > 1) {
     cuerpo = el("div", { className: "partes partes--anchas" }, mod.bloques.map((b, i) =>
       parte(b.nombre, activos(mod.items).filter((it) => it.n >= b.desde && it.n <= b.hasta), { alcance: "bloque", bloqueLista: String(i + 1) })));
@@ -122,7 +143,7 @@ function tarjeta(app, a, mod, marcas) {
       botonTodo(completo, mod.nombre, () => marcar({ alcance: "modulo", estado: completo ? "nada" : "bien" }, completo ? `Borraste todo ${mod.nombre}` : ""))),
     cuerpo,
     el("div", { className: "modulo__pie" },
-      el("a", { className: "modulo__ver", href: urlMetodoParaRef(ejerciciosDe(mod)[0].ref), target: "_blank", rel: "noopener" }, "Ver en el Método"),
+      el("a", { className: "modulo__ver", href: urlMetodoParaRef((mod.grupos ? grupoAbierto() : mod).items.find((it) => !it.baja).ref), target: "_blank", rel: "noopener" }, "Ver en el Método"),
       visto && boton("modulo__ver", "Aclaraciones", () => {
         conAclaraciones = conAclaraciones === mod.id ? null : mod.id;
         app.pintar();

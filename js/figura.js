@@ -1,6 +1,8 @@
-// El dibujo de un break: las mismas barras, silencios, tambores de color y manos que en el Método, en chico.
+// El dibujo de cada break y de cada ritmo, en chico y con los colores del Método.
+// Los breaks van con barras, silencios y manos; los ritmos, con la cuenta arriba y un renglón para cada cosa.
 
 import { FIGURAS } from "../data/figuras.js";
+import { FIGURAS_RITMOS } from "../data/figuras-ritmos.js";
 
 const TAMBORES = { t: "tambor", s: "tambor suave", 1: "tom1", 2: "tom2", c: "chancha" };
 const Y = { barra: 4, segunda: 9.5, tambor: 31, bombo: 53 };
@@ -17,10 +19,60 @@ const hechas = new Map(); // Cada figura se arma una sola vez
 
 /** El dibujo de ese ejercicio, o null si no tiene. En chiquito va sin las manos, que no se leerían. */
 export function figuraDe(ref, { manos = true } = {}) {
-  if (!FIGURAS[ref]) return null;
+  const break_ = FIGURAS[ref];
+  if (!break_ && !FIGURAS_RITMOS[ref]) return null;
   const clave = `${ref} ${manos}`;
-  if (!hechas.has(clave)) hechas.set(clave, dibujar(FIGURAS[ref], manos));
+  if (!hechas.has(clave)) hechas.set(clave, break_ ? dibujar(break_, manos) : dibujarRitmo(FIGURAS_RITMOS[ref]));
   return hechas.get(clave).cloneNode(true);
+}
+
+/** Lo que tienen en común los ritmos de una frase o de un bloque: el bombo entero, o el del primer pulso. Null si van mezclados. */
+export function figuraDelGrupo(refs) {
+  const figuras = refs.map((ref) => FIGURAS_RITMOS[ref]);
+  if (figuras.some((f) => !f)) return null;
+  const iguales = (de) => figuras.every((f) => de(f) === de(figuras[0]));
+  const primero = (f) => f.bombo.split(" ")[0];
+  if (iguales((f) => f.bombo)) {
+    const tambor = [...figuras[0].tambor].map((t, i) => (t !== " " && figuras.some((f) => f.tambor[i] !== t) ? "." : t)).join("");
+    return dibujarRitmo({ tambor, bombo: figuras[0].bombo });
+  }
+  return iguales(primero) ? dibujarRitmo({ bombo: primero(figuras[0]) }) : null;
+}
+
+const ANCHO_LUGAR = { 1: 30, 2: 20, 3: 18, 4: 16 }; // Según cuántos lugares tiene el pulso
+
+function dibujarRitmo({ platillo = "", tambor = "", bombo = "", manos = "" }) {
+  const pulsos = bombo.split(" ");
+  const porPulso = pulsos[0].length;
+  const paso = ANCHO_LUGAR[porPulso];
+  const lugares = pulsos.flatMap((_, p) => Array.from({ length: porPulso }, (__, i) => ({ p, i, letra: p * (porPulso + 1) + i, x: 10 + p * (porPulso * paso + 8) + i * paso })));
+  const partes = [];
+  let y = 12;
+
+  for (const { p, i, x } of lugares) {
+    if (i === 0) partes.push(svg("text", { x, y }, p + 1));
+    else if (i * 2 === porPulso) partes.push(svg("text", { class: "figura__y", x, y }, "y"));
+  }
+  const renglones = [[platillo, 13, dibujoDePlatillo], [tambor, 17, (t, x, alto) => dibujoDeTambor(TAMBORES[t], x, alto)], [bombo, 18, (_, x, alto) => dibujoDeBombo(x, alto)]]
+    .filter(([golpes]) => /[^. ]/.test(golpes) || (golpes && /x|o/.test(platillo))); // Con platillo van siempre los tres renglones
+  renglones.forEach(([golpes, alto, dibujo], r) => {
+    y += alto;
+    for (const { letra, x } of lugares) {
+      if (golpes[letra] !== ".") partes.push(dibujo(golpes[letra], x, y));
+      else if (r > 0 || renglones.length === 1) partes.push(svg("circle", { class: "figura__nada", cx: x, cy: y, r: 1.2 }));
+    }
+  });
+  if (manos) {
+    y += 21;
+    for (const { letra, x } of lugares) partes.push(svg("text", { x, y }, manos[letra]));
+    y -= 6;
+  }
+  return enSvg(lugares.at(-1).x + 10, y + 10, partes, "figura--ritmo");
+}
+
+function dibujoDePlatillo(golpe, x, y) {
+  const plato = (dy) => svg("ellipse", { cy: dy, rx: 7, ry: 2.3 });
+  return svg("g", { class: "figura__platillo", transform: `translate(${x} ${y})` }, ...(golpe === "o" ? [plato(3.2), svg("g", { transform: "rotate(-16)" }, plato(-3.6))] : [plato(0), svg("path", { d: "M0 -2.3V-4.6" })]));
 }
 
 function dibujar({ golpes, bombo, manos, seisillos }, conManos) {
@@ -42,15 +94,19 @@ function dibujar({ golpes, bombo, manos, seisillos }, conManos) {
     const conBombo = bombo[i] === "b";
     if (!tambor && !conBombo) continue;
     partes.push(svg("path", { class: "figura__plica", d: `M${x(i)} ${Y.barra - 1.8}V${conBombo ? Y.bombo : Y.tambor}` }));
-    if (tambor) partes.push(dibujoDeTambor(tambor, x(i)));
-    if (conBombo) partes.push(svg("g", { class: "figura__bombo", transform: `translate(${x(i)} ${Y.bombo})` }, svg("circle", { r: 7.6 }), svg("circle", { r: 3 })));
+    if (tambor) partes.push(dibujoDeTambor(tambor, x(i), Y.tambor));
+    if (conBombo) partes.push(dibujoDeBombo(x(i), Y.bombo));
     if (conManos && manos[i] !== ".") partes.push(svg("text", { x: x(i), y: yManos }, manos[i]));
   }
 
   const ancho = x(golpes.length - 1) + 9;
   const alto = conManos || bombo.includes("b") ? yManos + 5 : 44;
-  return svg("svg", { class: "figura", viewBox: `0 0 ${ancho} ${alto}`, width: `${ancho / 15.2}rem`, height: `${alto / 15.2}rem`, "aria-hidden": "true" }, ...partes);
+  return enSvg(ancho, alto, partes);
 }
+
+const enSvg = (ancho, alto, partes, clase = "") => svg("svg", {
+  class: `figura ${clase}`, viewBox: `0 0 ${ancho} ${alto}`, width: `${ancho / 15.2}rem`, height: `${alto / 15.2}rem`, "aria-hidden": "true"
+}, ...partes);
 
 const barra = (y, desde, hasta) => svg("path", { class: "figura__barra", d: `M${desde - 0.7} ${y}H${hasta + 0.7}` });
 
@@ -88,8 +144,12 @@ function silencio(x, deSemi) {
     svg("path", { d: trazo }), ...puntos.map(([cx, cy]) => svg("circle", { cx, cy, r: 3 })));
 }
 
-function dibujoDeTambor(clase, x) {
-  return svg("g", { class: `figura__tambor ${clase}`, transform: `translate(${x} ${Y.tambor})${clase.includes("suave") ? " scale(0.72)" : ""}` },
+function dibujoDeBombo(x, y) {
+  return svg("g", { class: "figura__bombo", transform: `translate(${x} ${y})` }, svg("circle", { r: 7.6 }), svg("circle", { r: 3 }));
+}
+
+function dibujoDeTambor(clase, x, y) {
+  return svg("g", { class: `figura__tambor ${clase}`, transform: `translate(${x} ${y})${clase.includes("suave") ? " scale(0.72)" : ""}` },
     ...(clase === "chancha" ? [svg("path", { class: "patas", d: "M-6 6L-7.2 11.5M6 6L7.2 11.5" })] : []),
     svg("path", { d: "M-7.6 -3V5a7.6 3.3 0 0 0 15.2 0V-3" }),
     svg("ellipse", { cy: -3, rx: 7.6, ry: 3.3 }));

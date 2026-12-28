@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { FIGURAS } from "../data/figuras.js";
+import { FIGURAS_RITMOS } from "../data/figuras-ritmos.js";
 import { METODO_DATA } from "../data/metodo-etapas.js";
+import { bloqueDeModulo } from "../js/metodo-helper.js";
 
 const raiz = new URL("../", import.meta.url);
 const DURAN = { "En el 4": 1, "Desde el 3": 2, "Compás entero": 4 }; // Cuántos pulsos ocupa cada grupo de Seisillos
@@ -57,4 +59,21 @@ test("la figura que se ve en cada botón de Fills es la de un pulso, y aparece e
     assert.equal(dibujo(g.items[0].ref), g.patron, g.nombre);
     for (const it of g.items) assert.ok(dibujo(it.ref).match(/.{4}/g).includes(g.patron), `${g.nombre}, ${it.n}`);
   }
+});
+
+test("cada ritmo tiene su dibujo, con todos los renglones del mismo largo", () => {
+  const ritmos = METODO_DATA.modulos.filter((m) => bloqueDeModulo(m) === "ritmos").flatMap((m) => m.items || m.grupos.flatMap((g) => g.items));
+  assert.deepEqual(Object.keys(FIGURAS_RITMOS), ritmos.map((it) => it.ref));
+  for (const [ref, { platillo, tambor, bombo, manos }] of Object.entries(FIGURAS_RITMOS)) {
+    const pulsos = (renglon) => renglon.split(" ").map((p) => p.length);
+    assert.ok([2, 4].includes(pulsos(bombo).length) && pulsos(bombo)[0] <= 4 && new Set(pulsos(bombo)).size === 1, ref);
+    for (const renglon of [platillo, tambor, manos ?? bombo]) assert.deepEqual(pulsos(renglon), pulsos(bombo), ref);
+    assert.match(`${platillo}|${tambor}|${bombo}|${manos ?? ""}`, /^[xo. ]+\|[tsc. ]+\|[b. ]+\|[DI. ]*$/, ref);
+  }
+});
+
+test("el bombo que se ve en cada frase de Bombo en semis es el de todos sus ritmos, y no hay dos iguales", () => {
+  const frases = METODO_DATA.modulos.find((m) => m.id === "bombo-semis").grupos.map((g) => new Set(g.items.map((it) => FIGURAS_RITMOS[it.ref].bombo.split(" ")[0])));
+  assert.ok(frases.every((f) => f.size === 1));
+  assert.equal(new Set(frases.flatMap((f) => [...f])).size, frases.length);
 });
