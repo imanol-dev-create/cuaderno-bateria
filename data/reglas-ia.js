@@ -74,7 +74,7 @@ export const GUIA_DE_LA_APP = `- Agregar un alumno: en la pantalla de todos los 
 - Aclarar algo de un ritmo o de un bloque: en «Marcar lo que sabe», «Aclaraciones», que aparece abajo del bloque cuando ya tiene algo marcado.
 - Anotar algo que no está en el Método: en «Marcar lo que sabe», abajo de todo, en «Fuera del Método».
 - Sumar canciones al repertorio: en su ficha, «Canciones», escribir, pegar o dictar una o varias y «Sumar». Con «Las está viendo ahora» queda anotado el mes.
-- Poner cómo le sale una canción: en «Canciones», tocar las barritas. Cambiarle el nombre, la fecha o la aclaración, moverla o borrarla: «Editar» en esa canción.
+- Poner cómo le sale una canción: en «Canciones», tocar las barritas. La última que vieron va arriba, con el 1. Cambiarle el nombre, la fecha o la aclaración, moverla («Subir» o «Bajar») o borrarla: «Editar» en esa canción.
 - Cargar primera clase, cumpleaños, edad, duración, batería, nivel con que llegó u otros instrumentos, o corregir el nombre: en su ficha, «Datos». Lo que falta está en amarillo. Se puede contar todo junto arriba y tocar «Completar».
 - Canciones que el alumno pidió, o cosas para recordar de él: en «Datos», en «Canciones que pidió» (varias juntas van separadas por comas) o en «Para tener en cuenta».
 - Un alumno que dejó de venir: en «Datos», abajo, «Archivar alumno». No se pierde nada, y vuelve con «Sacar del archivo».

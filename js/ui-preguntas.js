@@ -4,13 +4,26 @@ import { microfonoPara } from "./dictado.js";
 import { BLOQUES } from "./ficha.js";
 import { responder } from "./ia.js";
 import { leerLS, LS_KEYS } from "./storage.js";
-import { boton, el, normalizarTexto } from "./utils.js";
+import { boton, diaDeHoy, el, normalizarTexto } from "./utils.js";
 
 // Los eligió Imanol: el panorama siempre primero. Los que terminan en "de " esperan que complete el nombre.
 const DE_HOY = "¿Qué quedó sin cerrar de los alumnos de hoy?";
+const DEL_ABIERTO = ["¿Qué canciones le faltan cerrar?", "¿Qué canciones me pidió?"];
 const ejemplosPara = (alumno) => (alumno
-  ? [`Panorama de ${alumno.nombre}`, "¿Qué canciones le faltan cerrar?", "¿Qué canciones me pidió?", DE_HOY]
+  ? [`Panorama de ${alumno.nombre}`, ...DEL_ABIERTO, DE_HOY]
   : ["Panorama de ", DE_HOY, "¿A qué canciones les falta anotar cómo salen?"]);
+
+/** Los alumnos de los que habla la pregunta, si es seguro. Si no (o si hay dos con ese nombre), null: van todas las fichas. */
+function deQuienes(app, pregunta) {
+  if (DEL_ABIERTO.includes(pregunta) && app.alumno()) return [app.alumno()];
+  if (pregunta === DE_HOY) return app.delDia(diaDeHoy());
+  const [, nombre] = normalizarTexto(pregunta).match(/^(?:dame )?(?:el |un )?panorama de (.+)$/) || [];
+  if (!nombre) return null;
+  const lista = app.estado.alumnos.filter((a) => !a.archivado).map((a) => ({ a, suyo: normalizarTexto(a.nombre) }));
+  const iguales = lista.filter((x) => x.suyo === nombre);
+  const parecidos = iguales.length > 0 ? iguales : lista.filter((x) => x.suyo.startsWith(`${nombre} `));
+  return parecidos.length === 1 ? [parecidos[0].a] : null;
+}
 
 /** Lo que viene entre **asteriscos** va en negrita. Siempre como texto, nunca como HTML. */
 function conNegritas(texto) {
@@ -58,7 +71,7 @@ export function abrirPreguntas(app) {
     respuestas.append(titulo, respuesta);
     titulo.scrollIntoView({ block: "start" });
     enviar.disabled = true;
-    const res = await responder({ apiKey: leerLS(LS_KEYS.API_KEY), pregunta, previas, estado: app.estado, alumnoActivoId: app.ruta.id });
+    const res = await responder({ apiKey: leerLS(LS_KEYS.API_KEY), pregunta, previas, estado: app.estado, alumnoActivoId: app.ruta.id, soloDe: deQuienes(app, pregunta) });
     enviar.disabled = false;
     if (!respuesta.isConnected) return; // Cerró el cartel
     if (res.faltaClave) {

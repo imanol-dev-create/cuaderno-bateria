@@ -127,3 +127,9 @@ test("los alumnos de hoy van en orden y sin archivados", () => {
     completarAlumno({ id: nombre, nombre, dia: diaDeHoy(), orden, archivado: nombre === "Archivado" }));
   assert.ok(describirFichas({ estado: { alumnos: lista, marcas: [] }, alumnoActivoId: null }).split("\n").includes("ALUMNOS DE HOY, en orden: 2 (Primero, Segundo)"));
 });
+
+test("la última canción va primera, y se puede mandar la ficha de uno solo", () => {
+  assert.ok(texto.includes("Repertorio, 2 canciones (1 es la última que vieron): 1. Creep; 2. Flaca"), texto);
+  const solo = describirFichas({ estado, alumnoActivoId: null, soloDe: [alumnos[1]] });
+  assert.ok(solo.includes("## Lucas Gómez") && !solo.includes("Juana") && !solo.includes("TOTALES"), solo);
+});

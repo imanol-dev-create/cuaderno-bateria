@@ -374,6 +374,14 @@ function buscarCancion(lista, titulo, artista) {
   );
 }
 
+/**
+ * Se guardan en el orden en que las fueron viendo, y se muestran al revés: la última arriba, con el 1.
+ * Devuelve [{ cancion, numero, lugar }]; `lugar` es la posición en `alumno.repertorio`.
+ */
+export function deLaUltimaALaPrimera(repertorio) {
+  return repertorio.map((cancion, lugar) => ({ cancion, lugar, numero: repertorio.length - lugar })).toReversed();
+}
+
 export function detalleCancion(c, larga = false) {
   return [formatearFecha(c.fecha, larga), c.nota && `(${c.nota})`].filter(Boolean).join(" ");
 }

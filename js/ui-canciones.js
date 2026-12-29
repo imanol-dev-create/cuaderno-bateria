@@ -1,7 +1,7 @@
 // El repertorio en grande: sumar canciones (escritas, pegadas o dictadas, de a una o muchas) y corregirlas.
 
 import { microfonoPara } from "./dictado.js";
-import { identificarCancion, NIVELES, partirLista, sugerirCanciones, sumarCancion } from "./ficha.js";
+import { deLaUltimaALaPrimera, identificarCancion, NIVELES, partirLista, sugerirCanciones, sumarCancion } from "./ficha.js";
 import { separarCanciones } from "./ia.js";
 import { leerLS, LS_KEYS } from "./storage.js";
 import { campoDeFecha } from "./ui-fecha.js";
@@ -17,7 +17,7 @@ export function repertorioGrande(app, a) {
   if (revision?.alumnoId !== a.id) revision = null;
   return [
     revision ? revisar(app, a) : sumar(app, a),
-    el("div", { className: "canciones" }, a.repertorio.map((c, i) => (editando === c.id ? editarCancion(app, a, c, i) : cancionGrande(app, a, c, i))))
+    el("div", { className: "canciones" }, deLaUltimaALaPrimera(a.repertorio).map((x) => (editando === x.cancion.id ? editarCancion(app, a, x) : cancionGrande(app, a, x))))
   ];
 }
 
@@ -102,8 +102,9 @@ function revisar(app, a) {
   };
   return el("section", { className: "sumar-canciones" },
     el("h2", null, canciones.length === 1 ? "¿Está bien escrita?" : `¿Están bien estas ${canciones.length}?`),
+    canciones.length > 1 && el("p", null, "Van en el orden en que las vieron: la de abajo es la última y queda con el 1."),
     el("div", { className: "revision" }, canciones.map((c, i) => el("div", { className: "revision__fila" },
-      el("span", null, a.repertorio.length + i + 1),
+      el("span", null, canciones.length - i),
       el("input", { type: "text", className: "campo", value: c.titulo, "aria-label": "Canción", onInput: (ev) => (c.titulo = ev.target.value) }),
       el("input", { type: "text", className: "campo", value: c.artista, placeholder: "Artista", "aria-label": "Artista", onInput: (ev) => (c.artista = ev.target.value) }),
       boton("boton", "Sacar", () => {
@@ -124,13 +125,13 @@ function revisar(app, a) {
 
 // ---------- Cada canción ----------
 
-function cancionGrande(app, a, c, i) {
+function cancionGrande(app, a, { cancion: c, numero }) {
   const ponerNivel = (n) => app.editarAlumno(a.id, (x) => {
     const cancion = x.repertorio.find((y) => y.id === c.id);
     cancion.nivel = cancion.nivel === n ? 0 : n;
   });
   return el("article", { className: "tarjeta-grande cancion-grande" },
-    el("span", { className: "cancion-grande__numero" }, i + 1),
+    el("span", { className: "cancion-grande__numero" }, numero),
     el("div", { className: "cancion-grande__cuerpo" },
       el("div", { className: "cancion-grande__titulo" },
         el("h2", null, c.titulo),
@@ -145,14 +146,14 @@ function cancionGrande(app, a, c, i) {
     }));
 }
 
-function editarCancion(app, a, c, i) {
+function editarCancion(app, a, { cancion: c, lugar }) {
   const guardar = (campo, valor) => app.editarAlumno(a.id, (x) => (x.repertorio.find((y) => y.id === c.id)[campo] = valor), "Guardado");
   const campo = (id, nombre, valor, alCambiar, placeholder = "") => el("label", null, nombre, el("input", {
     type: "text", className: "campo", value: valor, placeholder, "data-foco": `${c.id}-${id}`, onChange: (ev) => alCambiar(ev.target.value.trim())
   }));
   const mover = (pasos) => app.editarAlumno(a.id, (x) => {
-    const [cancion] = x.repertorio.splice(i, 1);
-    x.repertorio.splice(i + pasos, 0, cancion);
+    const [cancion] = x.repertorio.splice(lugar, 1);
+    x.repertorio.splice(lugar + pasos, 0, cancion);
   });
   return el("article", { className: "tarjeta-grande editor" },
     campo("titulo", "Canción", c.titulo, (v) => (v ? guardar("titulo", v) : app.avisar("La canción necesita un nombre."))),
@@ -167,7 +168,7 @@ function editarCancion(app, a, c, i) {
         editando = null;
         app.pintar();
       }),
-      boton("boton", "Va antes", () => mover(-1), { disabled: i === 0 }),
-      boton("boton", "Va después", () => mover(1), { disabled: i === a.repertorio.length - 1 }),
+      boton("boton", "Subir", () => mover(1), { disabled: lugar === a.repertorio.length - 1 }),
+      boton("boton", "Bajar", () => mover(-1), { disabled: lugar === 0 }),
       boton("boton boton--peligro", "Quitar", () => app.editarAlumno(a.id, (x) => (x.repertorio = x.repertorio.filter((y) => y.id !== c.id)), `Quitaste ${c.titulo}`))));
 }

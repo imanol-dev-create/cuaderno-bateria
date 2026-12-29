@@ -1,6 +1,6 @@
 // La ficha de un alumno (columnas) y cada bloque en grande. Acá se mira; se marca en ui-marcar.js.
 
-import { BLOQUES, datosQueFaltan, detalleCancion, marcasDeAlumno, NIVELES, nombrarLoQueFalta, textoBateria, textoEdad } from "./ficha.js";
+import { BLOQUES, datosQueFaltan, deLaUltimaALaPrimera, detalleCancion, marcasDeAlumno, NIVELES, nombrarLoQueFalta, textoBateria, textoEdad } from "./ficha.js";
 import { figuraDe } from "./figura.js";
 import { bloqueDeModulo, enTramos, itemsByRef, modulosById, urlMetodoParaRef, vistoDelModulo } from "./metodo-helper.js";
 import { avisoRetirados, logo } from "./ui-alumnos.js";
@@ -88,10 +88,10 @@ function panel(a, bloque, cuantos, ...contenido) {
 
 function panelRepertorio(a) {
   if (a.repertorio.length === 0) return null;
-  return panel(a, "repertorio", a.repertorio.length, a.repertorio.map((c, i) => {
+  return panel(a, "repertorio", a.repertorio.length, deLaUltimaALaPrimera(a.repertorio).map(({ cancion: c, numero }) => {
     const detalle = detalleCancion(c);
     return el("article", { className: "tarjeta cancion" },
-      el("span", { className: "cancion__numero" }, i + 1),
+      el("span", { className: "cancion__numero" }, numero),
       el("strong", null, c.titulo),
       c.nivel > 0 && el("span", { className: "barritas", role: "img", "aria-label": NIVELES[c.nivel], title: NIVELES[c.nivel] }, barritas(c.nivel)),
       detalle && el("span", { className: "cancion__detalle" }, detalle));

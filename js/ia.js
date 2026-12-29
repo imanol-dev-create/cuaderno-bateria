@@ -5,7 +5,7 @@ import {
   FORMATO_CANCIONES, FORMATO_DATOS, GEMINI_API_BASE, LIVIANO, MODELOS
 } from "../data/reglas-ia.js";
 import {
-  cancionesConocidas, datosQueFaltan, detalleCancion, edadDe, faltaTipoDeBateria, marcasDeAlumno, NIVELES, nombrarLoQueFalta, OPCIONES, textoBateria, textoEdad
+  cancionesConocidas, datosQueFaltan, deLaUltimaALaPrimera, detalleCancion, edadDe, faltaTipoDeBateria, marcasDeAlumno, NIVELES, nombrarLoQueFalta, OPCIONES, textoBateria, textoEdad
 } from "./ficha.js";
 import { bloqueDeModulo, enTramos, generarResumenParaIA, modulosById, nombreModuloConNumero, vistoDelModulo } from "./metodo-helper.js";
 import {
@@ -64,8 +64,8 @@ function agrupar(alumnos, clavesDe) {
  */
 function describirPanorama(a, modulos, extras) {
   const cancion = (c) => `${c.titulo} (${[NIVELES[c.nivel].toLowerCase(), c.nota].filter(Boolean).join("; ") || "no dice cómo sale"})`;
-  const deLaUltimaALaPrimera = a.repertorio.toReversed();
-  const anteriores = deLaUltimaALaPrimera.slice(3).filter((c) => c.nota || c.nivel === 1 || c.nivel === 2);
+  const canciones = deLaUltimaALaPrimera(a.repertorio).map((x) => x.cancion);
+  const anteriores = canciones.slice(3).filter((c) => c.nota || c.nivel === 1 || c.nivel === 2);
 
   const enGrupo = (mod, g) => (g ? normalizarTexto(g.nombre).startsWith(mod.unidadGrupo) ? g.nombre : `${mod.unidadGrupo} ${g.n}, ${g.nombre}` : "");
   const numero = (x) => `el ${x.n}${x.nombre ? ` (${x.nombre})` : ""}`;
@@ -99,7 +99,7 @@ function describirPanorama(a, modulos, extras) {
   const esDeBombo = (v) => v.mod.id.startsWith("tecnica-bombo");
   return [
     "PANORAMA",
-    `- Repertorio, las últimas (1 es la última que vieron): ${deLaUltimaALaPrimera.slice(0, 3).map((c, i) => `${i + 1}. ${cancion(c)}`).join(" / ") || "ninguna canción anotada"}`,
+    `- Repertorio, las últimas (1 es la última que vieron): ${canciones.slice(0, 3).map((c, i) => `${i + 1}. ${cancion(c)}`).join(" / ") || "ninguna canción anotada"}`,
     anteriores.length > 0 && `- Repertorio, anteriores que pueden estar sin cerrar: ${anteriores.map(cancion).join(" / ")}`,
     linea("Ritmos", del("ritmos"), propios("ritmos"), { soloElUltimo: true }),
     linea("Breaks", del("breaks"), propios("breaks")),
@@ -109,8 +109,11 @@ function describirPanorama(a, modulos, extras) {
   ].filter(Boolean);
 }
 
-/** Toda la app en texto, con los totales ya contados: la IA cuenta mal. */
-export function describirFichas({ estado, alumnoActivoId }) {
+/**
+ * Toda la app en texto, con los totales ya contados: la IA cuenta mal.
+ * soloDe: [alumno], cuando se sabe de quién habla la pregunta. Van esas fichas nomás: con todas llenas es muchísimo texto.
+ */
+export function describirFichas({ estado, alumnoActivoId, soloDe = null }) {
   const nombre = (a) => `${a.nombre} (${nombreDiaPorId(a.dia).toLowerCase()})`;
   const activos = estado.alumnos.filter((a) => !a.archivado);
   const archivados = estado.alumnos.filter((a) => a.archivado);
@@ -178,8 +181,8 @@ export function describirFichas({ estado, alumnoActivoId }) {
         `Duración de la clase: ${duracion ? nombreDeDuracion(duracion) : falta} · ` +
         `Batería en casa: ${textoBateria(a.datos) || falta} · ` +
         `Otros instrumentos: ${otrosInstrumentos || falta} · Con qué nivel llegó: ${nivelInicial || falta}`,
-      `Repertorio en orden, ${a.repertorio.length} canciones: ${a.repertorio.map((c, i) =>
-        `${i + 1}. ${[c.titulo + (c.artista ? ` de ${c.artista}` : ""), NIVELES[c.nivel].toLowerCase(), detalleCancion(c, true)].filter(Boolean).join(", ")}`).join("; ") || "ninguna"}`,
+      `Repertorio, ${a.repertorio.length} canciones (1 es la última que vieron): ${deLaUltimaALaPrimera(a.repertorio).map(({ cancion: c, numero }) =>
+        `${numero}. ${[c.titulo + (c.artista ? ` de ${c.artista}` : ""), NIVELES[c.nivel].toLowerCase(), detalleCancion(c, true)].filter(Boolean).join(", ")}`).join("; ") || "ninguna"}`,
       `Canciones que pidió: ${a.pedidos.map((p) => p.titulo).join("; ") || "ninguna"}`,
       `Del Método: ${modulos.map((v) => describirModulo(v, a.aclaraciones[v.mod.id] || v.nota)).join("; ") || "nada anotado"}`,
       extras.length > 0 && `Fuera del Método: ${extras.map((m) => `${m.titulo}${m.estado === "proceso" ? ", todavía no sale" : ""}${m.nota ? ` (${m.nota})` : ""}`).join("; ")}`,
@@ -188,11 +191,16 @@ export function describirFichas({ estado, alumnoActivoId }) {
     ].filter(Boolean).join("\n");
   };
 
-  return [
+  const cabeza = [
     `HOY: ${nombreDiaPorId(diaDeHoy()).toLowerCase()} ${hoyLocal()}`,
     contar("ALUMNOS DE HOY, en orden", activos.filter((a) => a.dia === diaDeHoy()).sort((x, y) => x.orden - y.orden), (a) => a.nombre),
     `ALUMNO ABIERTO: ${abierto ? nombre(abierto) : "ninguno"}`,
-    "",
+    ""
+  ];
+  if (soloDe) return [...cabeza, "FICHAS (solo las que hacen falta para esta pregunta)", ...soloDe.map(ficha)].join("\n");
+
+  return [
+    ...cabeza,
     "TOTALES",
     ...totales,
     "",
@@ -304,8 +312,8 @@ export function leerDatos({ apiKey, dicho }) {
 }
 
 /** previas: [{ profesor, ia }] con las preguntas anteriores, para entender "¿y los martes?". */
-export async function responder({ apiKey, pregunta, previas = [], estado, alumnoActivoId }) {
-  const instruccionesDeUso = construirPromptPreguntas(generarResumenParaIA(), describirFichas({ estado, alumnoActivoId }));
+export async function responder({ apiKey, pregunta, previas = [], estado, alumnoActivoId, soloDe }) {
+  const instruccionesDeUso = construirPromptPreguntas(generarResumenParaIA(), describirFichas({ estado, alumnoActivoId, soloDe }));
   const resp = await consultar(apiKey, instruccionesDeUso, [...previas, { profesor: pregunta }]);
   if (!resp.ok) return resp;
   return resp.texto ? { ok: true, respuesta: resp.texto } : { ok: false, error: "No pude contestar eso. Probá preguntarlo de otra forma." };
