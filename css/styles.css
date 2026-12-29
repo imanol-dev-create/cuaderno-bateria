@@ -529,6 +529,9 @@ h1 {
 .figura-boton--entera small { color: inherit; }
 .figura-boton[aria-expanded="true"] { border-color: var(--tinta); box-shadow: 0 0 0 2px var(--tinta); }
 .tramo { display: grid; gap: 0.35rem; margin-top: 0.3rem; }
+/* Folklore: los subtítulos de Chacarera, uno al lado del otro si entran */
+.partes--anchas .parte:has(> .tramo) { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.35rem 2.5rem; }
+.partes--anchas .parte:has(> .tramo) > .parte__cabeza { flex-basis: 100%; }
 .tramo > p { font-size: 1.05rem; font-weight: 600; color: #57546b; }
 .frase--figura .figura { width: 4.4rem; height: auto; padding: 0; }
 .modulo__pie { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; }

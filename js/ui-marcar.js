@@ -88,8 +88,12 @@ function tarjeta(app, a, mod, marcas) {
 
   const unPad = (item, grupo, titulo = "") => {
     const { estado, nota, heredado } = obtenerEstadoEfectivo(item.ref, marcas);
-    const repetido = (x, i) => x.toLowerCase() === titulo.toLowerCase() && (i === 0 || item.parte); // Lo que ya dice el título de arriba
-    const sinTitulo = item.nombre?.split(" · ").filter((x, i) => !repetido(x, i)).join(" · ");
+    // Lo que ya dice el título de arriba no se repite: en «Chacarera», «Chacarera · básico» es «básico»
+    const iguales = (x, y) => x.toLowerCase() === y?.toLowerCase();
+    const partes = item.nombre?.split(" · ") || [];
+    const sinBloque = iguales(partes[0] || "", titulo) ? partes.slice(1) : partes;
+    const sinParte = sinBloque.filter((x) => !iguales(x, item.parte));
+    const sinTitulo = (sinParte.length > 0 ? sinParte : sinBloque).join(" · ");
     const figura = figuraDe(item.ref);
     const nombre = [sinTitulo, !figura && item.detalle].filter(Boolean).join(" · "); // El detalle son las manos, que ya están en el dibujo
     return boton(`pad pad--${estado} ${item.nombre ? "pad--nombre" : ""} ${figura ? "pad--figura" : ""}`, [el("b", null, item.n), item.nombre && el("span", null, nombre), figura],
@@ -104,7 +108,7 @@ function tarjeta(app, a, mod, marcas) {
       el("div", { className: "parte__cabeza" }, el("strong", null, TITULOS[nombre] || nombre), botonTodo(entera, `${mod.nombre}, ${TITULOS[nombre] || nombre}`, () => marcar({ ...pedido, estado: entera ? "nada" : "bien" }))),
       contenido || (items[0].parte
         ? [...new Set(items.map((it) => it.parte))].map((tramo) => el("div", { className: "tramo" },
-          el("p", null, tramo), el("div", { className: "pads" }, items.filter((it) => it.parte === tramo).map((it) => unPad(it, grupo, tramo)))))
+          el("p", null, tramo), el("div", { className: "pads" }, items.filter((it) => it.parte === tramo).map((it) => unPad(it, grupo, nombre)))))
         : el("div", { className: `pads ${grupo && !mod.bloques ? "pads--de-a-cuatro" : ""}` }, items.map((it) => unPad(it, grupo, nombre)))));
   };
 

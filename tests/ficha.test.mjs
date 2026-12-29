@@ -389,3 +389,14 @@ test("guardar algo que ya estaba igual no genera cambios", () => {
   const estado = { alumnos: [alumno()], marcas: [] };
   assert.equal(prepararCambio([{ store: "alumnos", op: "put", value: alumno() }], estado).ops.length, 0);
 });
+
+test("Folklore: Chacarera y Zamba se marcan por separado, sin tocar lo que ya estaba", () => {
+  let e = { marcas: [] };
+  const marcar = (pedido) => {
+    e = { marcas: marcarMetodo(e, "a", { modulo: "folklore", estado: "bien", ...pedido }).filter((o) => o.op === "put").map((o) => o.value) };
+    return e.marcas.map((m) => m.ref).sort();
+  };
+  assert.deepEqual(marcar({ alcance: "ritmos", numeros: [8, 9] }), ["r1008", "r1009"]);
+  assert.deepEqual(marcar({ alcance: "bloque", bloqueLista: 2 }), ["r1008", "r1009", "r1014", "r1015", "r1016", "r1017"]);
+  assert.equal(marcar({ alcance: "bloque", bloqueLista: 1 }).length, 17);
+});
