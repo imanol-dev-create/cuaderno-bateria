@@ -1,9 +1,9 @@
-// Mapa exacto del Método de Batería (extraído del código publicado el 2026-12-28).
+// Mapa exacto del Método de Batería (extraído del código publicado el 2026-12-29).
 // NO editar a mano: si el Método suma ejercicios o módulos, reemplazar este bloque con el JSON nuevo.
 // 8 categorías · 33 módulos · 733 referencias estables.
 
 export const METODO_DATA = {
-  "version": "2026-12-28",
+  "version": "2026-12-29",
   "base": "https://imanol-dev-create.github.io/metodo-bateria/#",
   "categorias": [
     {"nombre": "Base", "modulos": ["inicial", "bombo-uno-y-tres", "sin-bombo-en-el-tres", "bombo-y-del-dos", "en-negras", "tambor-variado"]},
