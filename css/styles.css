@@ -579,6 +579,7 @@ h1 {
 .revision__fila > span { min-width: 2.2rem; font-size: 1.4rem; font-weight: 900; color: var(--numero); }
 .revision__fila .campo:nth-of-type(1) { font-weight: 800; }
 .respuestas { max-height: 62dvh; overflow-y: auto; }
+.respuestas:has(.sugerencia) { padding-bottom: 0.6rem; } /* Para que no se corte el canto de los botones */
 .respuestas p { flex-basis: 100%; }
 .respuestas__pregunta { font-weight: 700; color: var(--gris); }
 .respuesta { flex-basis: 100%; display: grid; gap: 0.35rem; font-size: 1.35rem; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
