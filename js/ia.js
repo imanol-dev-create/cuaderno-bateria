@@ -7,7 +7,7 @@ import {
 import {
   cancionesConocidas, datosQueFaltan, detalleCancion, edadDe, faltaTipoDeBateria, marcasDeAlumno, NIVELES, nombrarLoQueFalta, OPCIONES, textoBateria, textoEdad
 } from "./ficha.js";
-import { enTramos, generarResumenParaIA, modulosById, nombreModuloConNumero, vistoDelModulo } from "./metodo-helper.js";
+import { bloqueDeModulo, enTramos, generarResumenParaIA, modulosById, nombreModuloConNumero, vistoDelModulo } from "./metodo-helper.js";
 import {
   diaDeHoy, enumerar, ESPORADICO, formatearFecha, hoyLocal, leerCumpleanos, minutosDe,
   nombreDeMes, nombreDiaPorId, normalizarTexto, TODOS_LOS_DIAS
@@ -56,6 +56,57 @@ function agrupar(alumnos, clavesDe) {
     }
   }
   return [...grupos.values()];
+}
+
+/**
+ * Lo que va en cada bloque de un panorama, ya buscado: la IA deduce mal cuáles son las últimas canciones o hasta dónde llegó.
+ * Ella solo lo ordena y decide, leyendo las aclaraciones, qué canciones quedaron sin cerrar.
+ */
+function describirPanorama(a, modulos, extras) {
+  const cancion = (c) => `${c.titulo} (${[NIVELES[c.nivel].toLowerCase(), c.nota].filter(Boolean).join("; ") || "no dice cómo sale"})`;
+  const deLaUltimaALaPrimera = a.repertorio.toReversed();
+  const anteriores = deLaUltimaALaPrimera.slice(3).filter((c) => c.nota || c.nivel === 1 || c.nivel === 2);
+
+  const enGrupo = (mod, g) => (g ? normalizarTexto(g.nombre).startsWith(mod.unidadGrupo) ? g.nombre : `${mod.unidadGrupo} ${g.n}, ${g.nombre}` : "");
+  const numero = (x) => `el ${x.n}${x.nombre ? ` (${x.nombre})` : ""}`;
+  const hastaDonde = (v, conNumero) =>
+    [nombreModuloConNumero(v.mod), enGrupo(v.mod, v.grupos?.at(-1).grupo), conNumero && !v.grupos && numero(v.vistos.at(-1))].filter(Boolean).join(", ");
+  const peros = (v) => v.vistos.filter((x) => x.estado === "proceso" || x.nota).map((x) => ({
+    noSale: x.estado === "proceso",
+    texto: [nombreModuloConNumero(v.mod), enGrupo(v.mod, v.mod.grupos?.find((g) => g.n === x.grupo)), numero(x)].filter(Boolean).join(", ") + (x.nota ? `: ${x.nota}` : "")
+  }));
+
+  const linea = (titulo, suyos, propios, { soloElUltimo = false, siNoHay = "nada anotado" } = {}) => {
+    if (suyos.length + propios.length === 0) return siNoHay && `- ${titulo}: ${siNoHay}`;
+    const detalles = [...suyos.flatMap(peros), ...propios.map((m) => ({ noSale: m.estado === "proceso", texto: `${m.titulo}${m.nota ? `: ${m.nota}` : ""}`, propio: true }))];
+    const noSalen = detalles.filter((d) => d.noSale);
+    const aclarados = [
+      ...suyos.filter((v) => a.aclaraciones[v.mod.id] || v.nota).map((v) => `${nombreModuloConNumero(v.mod)}: ${a.aclaraciones[v.mod.id] || v.nota}`),
+      ...detalles.filter((d) => !d.noSale && !d.propio).map((d) => d.texto)
+    ];
+    const llego = (soloElUltimo ? suyos.slice(-1) : suyos).map((v) => hastaDonde(v, !soloElUltimo)).join("; ");
+    const fuera = detalles.filter((d) => d.propio).map((d) => d.texto).join("; ");
+    return `- ${titulo}: ` + [
+      llego && `llegó hasta ${llego}`,
+      fuera && `fuera del Método: ${fuera}`,
+      `hay que reforzar: ${noSalen.map((d) => d.texto).join("; ") || "nada, salen todos"}`,
+      aclarados.length > 0 && `aclaraciones: ${aclarados.join("; ")}`
+    ].filter(Boolean).join(". ");
+  };
+
+  const del = (bloque) => modulos.filter((v) => bloqueDeModulo(v.mod) === bloque);
+  const propios = (bloque) => extras.filter((m) => m.bloque === bloque);
+  const esDeBombo = (v) => v.mod.id.startsWith("tecnica-bombo");
+  return [
+    "PANORAMA",
+    `- Repertorio, las últimas (1 es la última que vieron): ${deLaUltimaALaPrimera.slice(0, 3).map((c, i) => `${i + 1}. ${cancion(c)}`).join(" / ") || "ninguna canción anotada"}`,
+    anteriores.length > 0 && `- Repertorio, anteriores que pueden estar sin cerrar: ${anteriores.map(cancion).join(" / ")}`,
+    linea("Ritmos", del("ritmos"), propios("ritmos"), { soloElUltimo: true }),
+    linea("Breaks", del("breaks"), propios("breaks")),
+    linea("Estilos", del("estilos"), propios("estilos"), { siNoHay: "" }),
+    linea("Técnica, palillos", del("tecnica").filter((v) => !esDeBombo(v)), propios("tecnica"), { siNoHay: "nada todavía" }),
+    linea("Técnica, bombo", del("tecnica").filter(esDeBombo), [], { siNoHay: "nada todavía" })
+  ].filter(Boolean);
 }
 
 /** Toda la app en texto, con los totales ya contados: la IA cuenta mal. */
@@ -132,7 +183,8 @@ export function describirFichas({ estado, alumnoActivoId }) {
       `Canciones que pidió: ${a.pedidos.map((p) => p.titulo).join("; ") || "ninguna"}`,
       `Del Método: ${modulos.map((v) => describirModulo(v, a.aclaraciones[v.mod.id] || v.nota)).join("; ") || "nada anotado"}`,
       extras.length > 0 && `Fuera del Método: ${extras.map((m) => `${m.titulo}${m.estado === "proceso" ? ", todavía no sale" : ""}${m.nota ? ` (${m.nota})` : ""}`).join("; ")}`,
-      a.notas.length > 0 && `Para tener en cuenta: ${a.notas.map((n) => n.texto).join("; ")}`
+      a.notas.length > 0 && `Para tener en cuenta: ${a.notas.map((n) => n.texto).join("; ")}`,
+      ...describirPanorama(a, modulos, extras)
     ].filter(Boolean).join("\n");
   };
 
@@ -253,10 +305,9 @@ export function leerDatos({ apiKey, dicho }) {
 /** previas: [{ profesor, ia }] con las preguntas anteriores, para entender "¿y los martes?". */
 export async function responder({ apiKey, pregunta, previas = [], estado, alumnoActivoId }) {
   const instruccionesDeUso = construirPromptPreguntas(generarResumenParaIA(), describirFichas({ estado, alumnoActivoId }));
-  const resp = await consultar(apiKey, instruccionesDeUso, [...previas, { profesor: pregunta }], {}, [LIVIANO]);
+  const resp = await consultar(apiKey, instruccionesDeUso, [...previas, { profesor: pregunta }]);
   if (!resp.ok) return resp;
-  const respuesta = resp.texto.replaceAll("**", "");
-  return respuesta ? { ok: true, respuesta } : { ok: false, error: "No pude contestar eso. Probá preguntarlo de otra forma." };
+  return resp.texto ? { ok: true, respuesta: resp.texto } : { ok: false, error: "No pude contestar eso. Probá preguntarlo de otra forma." };
 }
 
 /** Una sola llamada mínima, para el botón "Probar" de Ajustes. */

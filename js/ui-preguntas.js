@@ -1,15 +1,43 @@
 // El botón "Preguntar": contesta sobre las fichas y explica cómo se hace cada cosa. No anota ni cambia nada.
 
 import { microfonoPara } from "./dictado.js";
+import { BLOQUES } from "./ficha.js";
 import { responder } from "./ia.js";
 import { leerLS, LS_KEYS } from "./storage.js";
-import { boton, el } from "./utils.js";
+import { boton, el, normalizarTexto } from "./utils.js";
 
 const EJEMPLOS = ["¿Cuántos alumnos tengo los jueves?", "¿Quiénes tocan Flaca?", "¿Quién es el próximo que cumple años?", "¿Cómo paso a un alumno a otro día?"];
 
+/** Lo que viene entre **asteriscos** va en negrita. Siempre como texto, nunca como HTML. */
+function conNegritas(texto) {
+  return texto.split(/\*\*(.+?)\*\*/).map((t, i) => (i % 2 ? el("strong", null, t) : t.replaceAll("**", "")));
+}
+
+/** Pasa la respuesta a títulos, listas y renglones. Cada título de un bloque lleva su color, el mismo de la ficha. */
+function dibujarRespuesta(texto) {
+  const partes = [];
+  let dentro = partes; // Lo que sigue a un título va adentro de su bloque
+  for (const renglon of texto.split("\n").map((r) => r.trim()).filter(Boolean)) {
+    const nombre = renglon.replace(/^#+\s*|\*\*|:/g, "");
+    const bloque = BLOQUES.find((b) => normalizarTexto(b.nombre) === normalizarTexto(nombre)); // A veces la IA se olvida del #
+    const [, marca, punto] = renglon.match(/^([-•*]|\d+[.)])\s+(.+)$/) || [];
+    if (bloque || renglon.startsWith("#")) {
+      dentro = [];
+      partes.push({ nombre: bloque?.nombre || nombre, clase: bloque ? `bloque--${bloque.id}` : "", dentro });
+    } else if (punto) {
+      dentro.push(el("p", { className: "respuesta__punto" }, el("span", null, /\d/.test(marca) ? marca : "•"), el("span", null, conNegritas(punto))));
+    } else {
+      dentro.push(el("p", null, conNegritas(renglon)));
+    }
+  }
+  return partes.map((p) => (p instanceof Node ? p : el("section", { className: `respuesta__bloque ${p.clase}` }, el("h3", null, p.nombre), el("div", null, p.dentro))));
+}
+
 export function abrirPreguntas(app) {
   const previas = [];
-  const respuestas = el("div", { className: "respuestas" }, EJEMPLOS.map((t) => boton("sugerencia", t, () => {
+  const abierto = app.alumno();
+  const ejemplos = abierto ? [`Panorama de ${abierto.nombre}`, ...EJEMPLOS.slice(1)] : EJEMPLOS;
+  const respuestas = el("div", { className: "respuestas" }, ejemplos.map((t) => boton("sugerencia", t, () => {
     campo.value = t;
     preguntar();
   })));
@@ -22,9 +50,10 @@ export function abrirPreguntas(app) {
     const pregunta = campo.value.trim();
     if (!pregunta || enviar.disabled) return;
     if (previas.length === 0) respuestas.replaceChildren();
-    const respuesta = el("p", { className: "respuesta", role: "status" }, "Un segundo...");
-    respuestas.append(el("p", { className: "respuestas__pregunta" }, pregunta), respuesta);
-    respuesta.scrollIntoView({ block: "nearest" });
+    const respuesta = el("div", { className: "respuesta", role: "status" }, "Un segundo...");
+    const titulo = el("p", { className: "respuestas__pregunta" }, pregunta);
+    respuestas.append(titulo, respuesta);
+    titulo.scrollIntoView({ block: "start" });
     enviar.disabled = true;
     const res = await responder({ apiKey: leerLS(LS_KEYS.API_KEY), pregunta, previas, estado: app.estado, alumnoActivoId: app.ruta.id });
     enviar.disabled = false;
@@ -33,13 +62,13 @@ export function abrirPreguntas(app) {
       app.abrirAjustes(res.error);
       return;
     }
-    respuesta.textContent = res.ok ? res.respuesta : res.error;
+    respuesta.replaceChildren(...(res.ok ? dibujarRespuesta(res.respuesta) : [res.error]));
     if (res.ok) {
       previas.push({ profesor: pregunta, ia: res.respuesta });
       campo.value = "";
     }
-    respuesta.scrollIntoView({ block: "nearest" });
-    campo.focus();
+    titulo.scrollIntoView({ block: "start" }); // Una respuesta larga se lee desde arriba
+    campo.focus({ preventScroll: true });
   }
 
   app.abrirDialogo("Preguntar", respuestas, el("form", {

@@ -98,3 +98,26 @@ test("lo que explica de la app nombra botones que existen", () => {
   const instrucciones = construirPromptPreguntas("METODO", "FICHAS");
   for (const parte of [GUIA_DE_LA_APP, "METODO", "FICHAS"]) assert.ok(instrucciones.includes(parte));
 });
+
+test("el panorama ya va resuelto: últimas canciones, hasta dónde llegó y qué hay que reforzar", () => {
+  const cancion = (titulo, nivel = 0, nota = "") => ({ id: titulo, titulo, nivel, nota, fecha: "2024-05" });
+  const a = completarAlumno({
+    id: "p", nombre: "Pía", dia: "lun",
+    repertorio: [cancion("Cerrada", 4), cancion("Vieja", 1), cancion("Con pero", 3, "falta el final"), cancion("Sin nivel"), cancion("Antepenúltima", 3), cancion("Penúltima", 2, "le cuesta"), cancion("Última")]
+  });
+  let e = { alumnos: [a], marcas: [{ ...crearExtra("p", "Break de la murga", "breaks") }] };
+  for (const pedido of [
+    { modulo: "inicial", alcance: "modulo" }, { modulo: "bombo-uno-y-tres", numeros: [9], estado: "proceso" }, { modulo: "bombo-semis", alcance: "grupo", grupo: 3 },
+    { modulo: "fills", alcance: "grupo", grupo: 3 }, { modulo: "palillos", numeros: [1, 2] }
+  ]) e = { ...e, marcas: [...e.marcas, ...marcarMetodo(e, "p", { alcance: "ritmos", estado: "bien", ...pedido }).map((o) => o.value)] };
+  const t = describirFichas({ estado: e, alumnoActivoId: null });
+  for (const linea of [
+    "- Repertorio, las últimas (1 es la última que vieron): 1. Última (no dice cómo sale) / 2. Penúltima (hay que reforzar; le cuesta) / 3. Antepenúltima (sale bien)",
+    "- Repertorio, anteriores que pueden estar sin cerrar: Con pero (sale bien; falta el final) / Vieja (recién empieza)",
+    "- Ritmos: llegó hasta Etapa 9 · Bombo en semis, Frase 3. hay que reforzar: Etapa 2 · Bombo en 1 y 3, el 9",
+    "- Breaks: llegó hasta Fills, figura 3, Cuatro semis. fuera del Método: Break de la murga. hay que reforzar: nada, salen todos",
+    "- Técnica, bombo: nada todavía"
+  ]) assert.ok(t.split("\n").includes(linea), `${linea}\n\n${t.slice(t.indexOf("PANORAMA"))}`);
+  assert.match(t, /- Técnica, palillos: llegó hasta Palillos, el 2 \(/);
+  assert.ok(!t.includes("- Estilos:"), "Estilos va solo si vio alguno");
+});
