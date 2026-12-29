@@ -6,7 +6,11 @@ import { responder } from "./ia.js";
 import { leerLS, LS_KEYS } from "./storage.js";
 import { boton, el, normalizarTexto } from "./utils.js";
 
-const EJEMPLOS = ["¿Cuántos alumnos tengo los jueves?", "¿Quiénes tocan Flaca?", "¿Quién es el próximo que cumple años?", "¿Cómo paso a un alumno a otro día?"];
+// Los eligió Imanol: el panorama siempre primero. Los que terminan en "de " esperan que complete el nombre.
+const DE_HOY = "¿Qué quedó sin cerrar de los alumnos de hoy?";
+const ejemplosPara = (alumno) => (alumno
+  ? [`Panorama de ${alumno.nombre}`, "¿Qué canciones le faltan cerrar?", "¿Qué canciones me pidió?", DE_HOY]
+  : ["Panorama de ", DE_HOY, "¿A qué canciones les falta anotar cómo salen?"]);
 
 /** Lo que viene entre **asteriscos** va en negrita. Siempre como texto, nunca como HTML. */
 function conNegritas(texto) {
@@ -35,11 +39,10 @@ function dibujarRespuesta(texto) {
 
 export function abrirPreguntas(app) {
   const previas = [];
-  const abierto = app.alumno();
-  const ejemplos = abierto ? [`Panorama de ${abierto.nombre}`, ...EJEMPLOS.slice(1)] : EJEMPLOS;
-  const respuestas = el("div", { className: "respuestas" }, ejemplos.map((t) => boton("sugerencia", t, () => {
+  const respuestas = el("div", { className: "respuestas" }, ejemplosPara(app.alumno()).map((t) => boton("sugerencia", t.endsWith(" ") ? `${t.trim()}...` : t, () => {
     campo.value = t;
-    preguntar();
+    if (t.endsWith(" ")) campo.focus();
+    else preguntar();
   })));
   const campo = el("input", { type: "text", className: "campo", placeholder: "Preguntá algo de tus alumnos o de la app", "aria-label": "Tu pregunta", "data-primero": true, autocomplete: "off" });
   const micro = microfonoPara(campo, (mensaje) => respuestas.append(el("p", null, mensaje)));

@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { construirPromptPreguntas, GUIA_DE_LA_APP } from "../data/reglas-ia.js";
 import { completarAlumno, crearExtra, marcarMetodo, prepararCambio } from "../js/ficha.js";
 import { describirFichas } from "../js/ia.js";
-import { leerCumpleanos, minutosDe } from "../js/utils.js";
+import { diaDeHoy, leerCumpleanos, minutosDe } from "../js/utils.js";
 
 const alumnos = [
   completarAlumno({
@@ -120,4 +120,10 @@ test("el panorama ya va resuelto: últimas canciones, hasta dónde llegó y qué
   ]) assert.ok(t.split("\n").includes(linea), `${linea}\n\n${t.slice(t.indexOf("PANORAMA"))}`);
   assert.match(t, /- Técnica, palillos: llegó hasta Palillos, el 2 \(/);
   assert.ok(!t.includes("- Estilos:"), "Estilos va solo si vio alguno");
+});
+
+test("los alumnos de hoy van en orden y sin archivados", () => {
+  const lista = [["Segundo", 1], ["Primero", 0], ["Archivado", 2]].map(([nombre, orden]) =>
+    completarAlumno({ id: nombre, nombre, dia: diaDeHoy(), orden, archivado: nombre === "Archivado" }));
+  assert.ok(describirFichas({ estado: { alumnos: lista, marcas: [] }, alumnoActivoId: null }).split("\n").includes("ALUMNOS DE HOY, en orden: 2 (Primero, Segundo)"));
 });

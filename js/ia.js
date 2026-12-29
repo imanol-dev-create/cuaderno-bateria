@@ -190,6 +190,7 @@ export function describirFichas({ estado, alumnoActivoId }) {
 
   return [
     `HOY: ${nombreDiaPorId(diaDeHoy()).toLowerCase()} ${hoyLocal()}`,
+    contar("ALUMNOS DE HOY, en orden", activos.filter((a) => a.dia === diaDeHoy()).sort((x, y) => x.orden - y.orden), (a) => a.nombre),
     `ALUMNO ABIERTO: ${abierto ? nombre(abierto) : "ninguno"}`,
     "",
     "TOTALES",
