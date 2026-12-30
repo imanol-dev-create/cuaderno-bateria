@@ -133,3 +133,13 @@ test("la última canción va primera, y se puede mandar la ficha de uno solo", (
   const solo = describirFichas({ estado, alumnoActivoId: null, soloDe: [alumnos[1]] });
   assert.ok(solo.includes("## Lucas Gómez") && !solo.includes("Juana") && !solo.includes("TOTALES"), solo);
 });
+
+test("Bombo va por módulos, y los que van aparte no son hasta dónde llegó", () => {
+  const a = completarAlumno({ id: "b", nombre: "Bea", dia: "lun" });
+  const marcar = (e, pedido) => ({ ...e, marcas: marcarMetodo(e, "b", { modulo: "tecnica-bombo", alcance: "ritmos", estado: "bien", ...pedido }).map((o) => o.value) });
+  const soloAparte = marcar({ alumnos: [a], marcas: [] }, { grupo: 6, numeros: [1] });
+  assert.match(describirFichas({ estado: soloAparte, alumnoActivoId: null }), /- Técnica, bombo: llegó hasta Bombo, módulo 6, En la «y», el 1 \(En la «y»\)/);
+  const t = describirFichas({ estado: marcar(marcar(soloAparte, { alcance: "grupo", grupo: 1 }), { grupo: 2, numeros: [2, 3], estado: "proceso" }), alumnoActivoId: null });
+  assert.match(t, /- Técnica, bombo: llegó hasta Bombo, módulo 2, De a dos, tres y cuatro, el 3 \(Tres seguidos · con descanso\)\. hay que reforzar: Bombo, módulo 2, De a dos, tres y cuatro, el 2 /);
+  assert.match(t, /Bombo: módulo 1, Negras y corcheas: todo \/ módulo 2, De a dos, tres y cuatro: 2, 3 .+ \/ módulo 6, En la «y»: 1/);
+});

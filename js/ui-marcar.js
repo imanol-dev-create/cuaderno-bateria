@@ -56,9 +56,9 @@ function golpear(vista, id) {
 /** Botones para elegir qué se marca: cada uno dice cuánto vio. Al entrar a un alumno se abre el último donde tiene algo: ahí está parado. */
 function elegir(app, a, clave, opciones) {
   if (abierto.alumno !== a.id) abierto = { alumno: a.id };
-  abierto[clave] ??= (opciones.findLast((o) => o.vistos > 0) || opciones[0]).id;
+  abierto[clave] ??= (opciones.findLast((o) => o.vistos > 0 && !o.aparte) || opciones.findLast((o) => o.vistos > 0) || opciones[0]).id;
   return el("div", { className: `figuras ${opciones.length === 10 ? "figuras--de-a-cinco" : ""}` }, opciones.map((o) => boton(`figura-boton ${o.saben === o.total ? "figura-boton--entera" : ""}`,
-    [el("span", null, o.n && el("b", null, o.n), o.nombre), o.figura, o.vistos > 0 && el("small", null, `${o.vistos} de ${o.total}`)],
+    [el("span", null, o.n && el("b", null, o.n), o.nombre), o.figura, (o.vistos > 0 || o.aparte) && el("small", null, [o.aparte && "Aparte", o.vistos > 0 && `${o.vistos} de ${o.total}`].filter(Boolean).join(" · "))],
     () => {
       abierto[clave] = o.id;
       app.pintar();
@@ -85,13 +85,14 @@ function tarjeta(app, a, mod, marcas) {
   const marcar = (pedido, mensaje) => app.cambiar((estado) => marcarMetodo(estado, a.id, { modulo: mod.id, ...pedido }), mensaje);
   const visto = vistoDelModulo(mod, marcas);
   const completo = Boolean(visto?.completo) && visto.vistos.every((v) => v.estado === "bien");
+  const porModulos = mod.unidadGrupo === "módulo"; // Bombo: cada ejercicio va con su nombre entero
 
   const unPad = (item, grupo, titulo = "") => {
     const { estado, nota, heredado } = obtenerEstadoEfectivo(item.ref, marcas);
     // Lo que ya dice el título de arriba no se repite: en «Chacarera», «Chacarera · básico» es «básico»
     const iguales = (x, y) => x.toLowerCase() === y?.toLowerCase();
     const partes = item.nombre?.split(" · ") || [];
-    const sinBloque = iguales(partes[0] || "", titulo) ? partes.slice(1) : partes;
+    const sinBloque = !porModulos && iguales(partes[0] || "", titulo) ? partes.slice(1) : partes;
     const sinParte = sinBloque.filter((x) => !iguales(x, item.parte));
     const sinTitulo = (sinParte.length > 0 ? sinParte : sinBloque).join(" · ");
     const figura = figuraDe(item.ref);
@@ -109,7 +110,7 @@ function tarjeta(app, a, mod, marcas) {
       contenido || (items[0].parte
         ? [...new Set(items.map((it) => it.parte))].map((tramo) => el("div", { className: "tramo" },
           el("p", null, tramo), el("div", { className: "pads" }, items.filter((it) => it.parte === tramo).map((it) => unPad(it, grupo, nombre)))))
-        : el("div", { className: `pads ${grupo && !mod.bloques ? "pads--de-a-cuatro" : ""}` }, items.map((it) => unPad(it, grupo, nombre)))));
+        : el("div", { className: `pads ${grupo && !mod.bloques && !porModulos ? "pads--de-a-cuatro" : ""}` }, items.map((it) => unPad(it, grupo, nombre)))));
   };
 
   const porBloque = (items, grupo) => el("div", { className: "partes partes--anchas" }, mod.bloques.map((b, i) =>
@@ -121,8 +122,9 @@ function tarjeta(app, a, mod, marcas) {
   const porGrupo = () => {
     const botones = elegir(app, a, mod.id, mod.grupos.filter((g) => activos(g.items).length > 0).map((g) => ({
       id: g.ref,
-      n: mod.unidadGrupo === "figura" && g.n, // Las frases y los bloques ya lo dicen en el nombre, y los ostinatos no van numerados
+      n: ["figura", "módulo"].includes(mod.unidadGrupo) && g.n, // Las frases y los bloques ya lo dicen en el nombre, y los ostinatos no van numerados
       nombre: g.nombre,
+      aparte: g.aparte,
       figura: mod.unidadGrupo === "figura" ? figuraDe(g.items[0].ref) : figuraDe(g.ref) || figuraDelGrupo(g.items.map((it) => it.ref)),
       ...contar(activos(g.items), marcas)
     })));

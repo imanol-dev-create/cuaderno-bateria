@@ -85,7 +85,7 @@ function dibujarCuenta(lugares, y, cuenta, acentos = "") {
   const enCompas = (l) => lugares.filter((o) => o.compas === l.compas).indexOf(l);
   const cada = propia && lugares.length / (lugares.at(-1).compas + 1) / propia.length;
   return lugares.flatMap((l) => {
-    const dice = propia ? propia[enCompas(l) / cada] : l.i === 0 ? l.pulso + 1 : l.i * 2 === l.porPulso ? "y" : undefined;
+    const dice = propia ? propia[enCompas(l) / cada] : l.i === 0 ? l.pulso + 1 : l.i * 2 === l.porPulso && !l.enNegra ? "y" : undefined;
     if (dice === undefined) return [];
     return [
       ...(acentos[l.letra] === "^" ? [svg("rect", { class: "figura__marca", x: l.x - 9.5, y: y - 12, width: 19, height: 16, rx: 4 })] : []),
@@ -175,6 +175,10 @@ function dibujarTecnica({ golpes, acentos = "", frases = "" }) {
     partes.push(recuadro(lugares[primero].x - 8.5, lugares[primero + cuantos - 1].x + 8.5, n % 2));
     primero += cuantos;
   });
+  // En Bombo, un pulso con una negra lleva solo el número, como en el Método: la "y" aparece donde hay corcheas
+  if (filas.length === 1 && filas[0][1] === "B") {
+    for (const l of lugares) l.enNegra = lugares.filter((o) => o.compas === l.compas && o.pulso === l.pulso).every((o) => (o.golpe === "B") === (o.i === 0));
+  }
   if (arriba) partes.push(...dibujarCuenta(lugares, 12));
   filas.forEach(([suena, letra], fila) => {
     for (const l of lugares) {

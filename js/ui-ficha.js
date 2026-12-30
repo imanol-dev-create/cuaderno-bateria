@@ -183,14 +183,14 @@ function tarjetaModulo(v, { conNombres, entero = false }) {
     const resto = v.grupos.filter((g) => !enteras.includes(g));
     cuerpo = [
       enteras.length > 0 && el("div", { className: "frase" },
-        el("strong", null, v.mod.unidadGrupo === "frase" ? "Frases enteras" : "Bloques enteros"),
+        el("strong", null, { frase: "Frases enteras", módulo: "Módulos enteros" }[v.mod.unidadGrupo] || "Bloques enteros"),
         el("div", { className: "pads" }, enteras.map((g) => pad({ ...g.vistos[0], n: g.grupo.n, nombre: g.grupo.nombre })))),
       ...resto.map((g) => {
         const suya = insigniaDe(g);
         const lista = mostrar(g, suya);
         return el("div", { className: `frase ${figuras && !entero ? "frase--figura" : ""}` },
           figuras && !entero && figuraDe(g.grupo.items[0].ref, { manos: false }),
-          el("strong", null, g.grupo.nombre), suya && el("span", { className: "insignia" }, suya), g.nota && el("small", null, `(${g.nota})`),
+          el("strong", null, v.mod.unidadGrupo === "módulo" ? `${g.grupo.n}. ${g.grupo.nombre}` : g.grupo.nombre), suya && el("span", { className: "insignia" }, suya), g.nota && el("small", null, `(${g.nota})`),
           lista.length > 0 && numeros(ostinatos && !entero ? enTramos(lista) : lista, conNombres && (entero || !figuras), entero));
       })
     ];

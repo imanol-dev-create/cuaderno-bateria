@@ -180,6 +180,11 @@ export function vistoDelModulo(mod, marcasMap) {
   };
 }
 
+/** Hasta dónde llegó en un módulo con grupos. Los que van "aparte" en el Método no cuentan, salvo que solo haya visto de esos. */
+export function ultimoGrupo(grupos) {
+  return grupos.findLast((g) => !g.grupo.aparte) || grupos.at(-1);
+}
+
 /** Junta los números seguidos que le salen: "1 a 18". Es para los ostinatos, que llegan a 78. */
 export function enTramos(vistos) {
   const tramos = [];

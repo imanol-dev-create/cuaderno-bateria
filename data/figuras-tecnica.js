@@ -1,9 +1,9 @@
-// El dibujo de cada ejercicio de Técnica. Sale del Método (TECH_STICKS, TECH_ACCENTS, TECH_KICKS y los demás, en su index.html):
+// El dibujo de cada ejercicio de Técnica. Sale del Método (TECH_STICKS, TECH_ACCENTS, TECH_KICK_MODULES y los demás, en su index.html):
 // si allá cambia un ejercicio o se suma uno, se copia acá. Una prueba avisa si a alguno le falta el suyo.
 // golpes: D derecha, I izquierda, B bombo, d derecha con bombo, i izquierda con bombo. Un espacio entre pulsos y una barra entre compases.
 //   "D > DI > DIDI": los pasos de una escalera. En Acentos, un paso por cada lugar donde cae el acento.
 //   "[DB][DIBB]": grupos, que se repiten sin parar y no arrancan siempre en el 1. Por eso van sin la cuenta.
-// acentos: ^ arriba del golpe fuerte; los demás van suaves. frases: de a cuántos golpes se agrupa el compás.
+// acentos: ^ arriba del golpe fuerte; los demás van suaves (en Bombo, solo en "Fuerte y suave"). frases: de a cuántos golpes se agrupa el compás.
 // Los dos últimos de Paradiddle van con tambores y platillos, como en figuras-estilos.js.
 
 export const FIGURAS_TECNICA = {
@@ -42,15 +42,34 @@ export const FIGURAS_TECNICA = {
   r1324: { golpes: "B. BB BB BB" },
   r1325: { golpes: "BB BB BB BB" },
   r1326: { golpes: "B > BB" },
-  r1327: { golpes: ".B .B .B .B" },
   r1328: { golpes: "BB.. .... BB.. ...." },
   r1329: { golpes: "BB.. BB.. BB.. BB.." },
-  r1330: { golpes: "..BB ..BB ..BB ..BB" },
+  r1336: { golpes: "BBB. .... BBB. ...." },
+  r1337: { golpes: "BBB. BBB. BBB. BBB." },
+  r1338: { golpes: "BBBB .... BBBB ...." },
+  r1339: { golpes: "BBBB B... BBBB B..." },
+  r1340: { golpes: "B... BB.. BBB. BBBB" },
   r1331: { golpes: "B.B. B.B. B.B. BBBB" },
   r1332: { golpes: "B.B. B.B. BBBB BBBB" },
   r1333: { golpes: "B.B. BBBB BBBB BBBB" },
   r1334: { golpes: "BBBB BBBB BBBB BBBB" },
   r1335: { golpes: "B > BB > B > BBBB" },
+  r1557: { golpes: "B.. B.. B.. BBB" },
+  r1558: { golpes: "B.. B.. BBB BBB" },
+  r1559: { golpes: "B.. BBB BBB BBB" },
+  r1560: { golpes: "BBB BBB BBB BBB" },
+  r1561: { golpes: "B > BB > B > BBB" },
+  r1562: { golpes: "B > BB > BBB > BBBB" },
+  r1563: { golpes: "B B B B | B B B B", acentos: ". . . . | ^ ^ ^ ^" },
+  r1564: { golpes: "B B B B", acentos: "^ . ^ ." },
+  r1565: { golpes: "BB BB BB BB", acentos: "^. ^. ^. ^." },
+  r1566: { golpes: "BB BB BB BB", acentos: ".^ .^ .^ .^" },
+  r1567: { golpes: "BBBB BBBB BBBB BBBB", acentos: "^... ^... ^... ^..." },
+  r1568: { golpes: "BBB BBB BBB BBB", acentos: "^.. ^.. ^.. ^.." },
+  r1327: { golpes: ".B .B .B .B" },
+  r1569: { golpes: "B. B. B. B. | .B .B .B .B" },
+  r1330: { golpes: "..BB ..BB ..BB ..BB" },
+  r1570: { golpes: "..BB B... ..BB B..." },
 
   r1351: { golpes: "d i d i" },
   r1352: { golpes: "dI dI dI dI" },

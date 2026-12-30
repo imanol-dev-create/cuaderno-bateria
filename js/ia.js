@@ -7,7 +7,7 @@ import {
 import {
   cancionesConocidas, datosQueFaltan, deLaUltimaALaPrimera, detalleCancion, edadDe, faltaTipoDeBateria, marcasDeAlumno, NIVELES, nombrarLoQueFalta, OPCIONES, textoBateria, textoEdad
 } from "./ficha.js";
-import { bloqueDeModulo, enTramos, generarResumenParaIA, modulosById, nombreModuloConNumero, vistoDelModulo } from "./metodo-helper.js";
+import { bloqueDeModulo, enTramos, generarResumenParaIA, modulosById, nombreModuloConNumero, ultimoGrupo, vistoDelModulo } from "./metodo-helper.js";
 import {
   diaDeHoy, enumerar, ESPORADICO, formatearFecha, hoyLocal, leerCumpleanos, minutosDe,
   nombreDeMes, nombreDiaPorId, normalizarTexto, TODOS_LOS_DIAS
@@ -17,14 +17,14 @@ import {
 
 function describirNumeros(v, conTramos) {
   const dudosos = v.vistos.filter((x) => x.estado === "proceso" || x.nota);
-  const cuales = v.completo ? "todo" : v.faltan.length <= 3 ? `todo menos ${enumerar(v.faltan)}` : (conTramos ? enTramos(v.vistos) : v.vistos).map((x) => x.n).join(", ");
+  const cuales = v.completo ? "todo" : v.faltan.length <= 3 && v.vistos.length > v.faltan.length ? `todo menos ${enumerar(v.faltan)}` : (conTramos ? enTramos(v.vistos) : v.vistos).map((x) => x.n).join(", ");
   const aclaraciones = dudosos.map((x) => `el ${x.n} ${[x.estado === "proceso" && "todavía no sale", x.nota].filter(Boolean).join(", ")}`);
   return cuales + (aclaraciones.length > 0 ? ` (${aclaraciones.join("; ")})` : "");
 }
 
 function describirModulo(v, aclaracion) {
   const numeros = v.grupos && !v.completo
-    ? v.grupos.map((g) => `${g.grupo.nombre}: ${describirNumeros(g, v.mod.unidadGrupo === "ostinato")}`).join(" / ")
+    ? v.grupos.map((g) => `${v.mod.unidadGrupo === "módulo" ? `módulo ${g.grupo.n}, ` : ""}${g.grupo.nombre}: ${describirNumeros(g, v.mod.unidadGrupo === "ostinato")}`).join(" / ")
     : describirNumeros(v);
   return `${nombreModuloConNumero(v.mod)}: ${numeros}${aclaracion ? ` (${aclaracion})` : ""}`;
 }
@@ -69,8 +69,11 @@ function describirPanorama(a, modulos, extras) {
 
   const enGrupo = (mod, g) => (g ? normalizarTexto(g.nombre).startsWith(mod.unidadGrupo) ? g.nombre : `${mod.unidadGrupo} ${g.n}, ${g.nombre}` : "");
   const numero = (x) => `el ${x.n}${x.nombre ? ` (${x.nombre})` : ""}`;
-  const hastaDonde = (v, conNumero) =>
-    [nombreModuloConNumero(v.mod), enGrupo(v.mod, v.grupos?.at(-1).grupo), conNumero && !v.grupos && numero(v.vistos.at(-1))].filter(Boolean).join(", ");
+  const hastaDonde = (v, conNumero) => {
+    const g = v.grupos && ultimoGrupo(v.grupos);
+    const conSuNumero = conNumero && (!g || v.mod.unidadGrupo === "módulo");
+    return [nombreModuloConNumero(v.mod), enGrupo(v.mod, g?.grupo), conSuNumero && numero((g || v).vistos.at(-1))].filter(Boolean).join(", ");
+  };
   const peros = (v) => v.vistos.filter((x) => x.estado === "proceso" || x.nota).map((x) => ({
     noSale: x.estado === "proceso",
     texto: [nombreModuloConNumero(v.mod), enGrupo(v.mod, v.mod.grupos?.find((g) => g.n === x.grupo)), numero(x)].filter(Boolean).join(", ") + (x.nota ? `: ${x.nota}` : "")

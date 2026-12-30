@@ -276,7 +276,7 @@ export function marcasDeAlumno(marcas, alumnoId) {
 }
 
 export function crearMarca(alumnoId, ref, estado, nota = "", extra = {}) {
-  return { key: `${alumnoId}::${ref}`, alumnoId, ref, estado, nota, fecha: hoyLocal(), ...extra };
+  return { key: `${alumnoId}::${ref}`, alumnoId, ref, estado, nota, fecha: ahoraLocalISO(), ...extra };
 }
 
 // ---------- Canciones ----------
@@ -434,7 +434,8 @@ export function marcarMetodo(estado, alumnoId, pedido) {
   for (const m of [...res.marcas, ...conNota.map((x) => ({ ...x, estado: pedido.estado }))]) {
     // "Sin ver" se guarda solo si tapa algo ya marcado más arriba; si no, alcanza con borrar la marca
     if (m.estado === "nada" && obtenerEstadoHeredado(m.ref, marcas).estado === "nada") marcas.delete(m.ref);
-    else marcas.set(m.ref, crearMarca(alumnoId, m.ref, m.estado, m.nota));
+    // Volver a tocar "Todo" (por ejemplo, cuando el Método suma ejercicios) no borra lo que decía el bloque
+    else marcas.set(m.ref, crearMarca(alumnoId, m.ref, m.estado, m.nota || (["modulo", "grupo"].includes(pedido.alcance) && m.estado !== "nada" && previas.get(m.ref)?.nota) || ""));
   }
   return [
     ...[...marcas.values()].map((value) => ({ store: "marcas", op: "put", value })),

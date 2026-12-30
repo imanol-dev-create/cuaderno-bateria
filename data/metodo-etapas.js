@@ -1,9 +1,9 @@
-// Mapa exacto del Método de Batería (extraído del código publicado el 2026-12-29).
+// Mapa exacto del Método de Batería (extraído del código publicado el 2026-12-30).
 // NO editar a mano: si el Método suma ejercicios o módulos, reemplazar este bloque con el JSON nuevo.
-// 8 categorías · 33 módulos · 733 referencias estables.
+// 8 categorías · 33 módulos · 752 referencias estables.
 
 export const METODO_DATA = {
-  "version": "2026-12-29",
+  "version": "2026-12-30",
   "base": "https://imanol-dev-create.github.io/metodo-bateria/#",
   "categorias": [
     {"nombre": "Base", "modulos": ["inicial", "bombo-uno-y-tres", "sin-bombo-en-el-tres", "bombo-y-del-dos", "en-negras", "tambor-variado"]},
@@ -976,29 +976,56 @@ export const METODO_DATA = {
       "num": null,
       "nombre": "Bombo",
       "categoria": "Técnica",
-      "tipo": "lista",
+      "tipo": "grupos",
       "unidad": "ejercicio",
-      "bloques": [
-        {"nombre": "Negras y corcheas", "desde": 1, "hasta": 7},
-        {"nombre": "Golpes dobles", "desde": 8, "hasta": 10},
-        {"nombre": "Semicorcheas", "desde": 11, "hasta": 15}
-      ],
-      "items": [
-        {"ref": "r1321", "n": 1, "nombre": "Negras"},
-        {"ref": "r1322", "n": 2, "nombre": "Corcheas en el 4"},
-        {"ref": "r1323", "n": 3, "nombre": "Corcheas en el 3 y el 4"},
-        {"ref": "r1324", "n": 4, "nombre": "Corcheas en el 2, el 3 y el 4"},
-        {"ref": "r1325", "n": 5, "nombre": "Todo corcheas"},
-        {"ref": "r1326", "n": 6, "nombre": "Escalera · negras y corcheas"},
-        {"ref": "r1327", "n": 7, "nombre": "En la «y»"},
-        {"ref": "r1328", "n": 8, "nombre": "Golpes dobles · con descanso"},
-        {"ref": "r1329", "n": 9, "nombre": "Golpes dobles · en cada pulso"},
-        {"ref": "r1330", "n": 10, "nombre": "Golpes dobles · desde la «y»"},
-        {"ref": "r1331", "n": 11, "nombre": "Semicorcheas en el 4"},
-        {"ref": "r1332", "n": 12, "nombre": "Semicorcheas en el 3 y el 4"},
-        {"ref": "r1333", "n": 13, "nombre": "Semicorcheas en el 2, el 3 y el 4"},
-        {"ref": "r1334", "n": 14, "nombre": "Todo semicorcheas"},
-        {"ref": "r1335", "n": 15, "nombre": "Escalera · hasta semicorcheas"}
+      "unidadGrupo": "módulo",
+      "grupos": [
+        {"ref": "tecnica-bombo-m1", "n": 1, "nombre": "Negras y corcheas", "items": [
+          {"ref": "r1321", "n": 1, "nombre": "Negras"},
+          {"ref": "r1322", "n": 2, "nombre": "Corcheas en el 4"},
+          {"ref": "r1323", "n": 3, "nombre": "Corcheas en el 3 y el 4"},
+          {"ref": "r1324", "n": 4, "nombre": "Corcheas en el 2, el 3 y el 4"},
+          {"ref": "r1325", "n": 5, "nombre": "Todo corcheas"},
+          {"ref": "r1326", "n": 6, "nombre": "Escalera · negras y corcheas"}
+        ]},
+        {"ref": "tecnica-bombo-m2", "n": 2, "nombre": "De a dos, tres y cuatro", "items": [
+          {"ref": "r1328", "n": 1, "nombre": "Dos seguidos · con descanso"},
+          {"ref": "r1329", "n": 2, "nombre": "Dos seguidos · en cada pulso"},
+          {"ref": "r1336", "n": 3, "nombre": "Tres seguidos · con descanso", "desde": "2026-12-30T00"},
+          {"ref": "r1337", "n": 4, "nombre": "Tres seguidos · en cada pulso", "desde": "2026-12-30T00"},
+          {"ref": "r1338", "n": 5, "nombre": "Cuatro seguidos · con descanso", "desde": "2026-12-30T00"},
+          {"ref": "r1339", "n": 6, "nombre": "Cuatro, y llegar al pulso", "desde": "2026-12-30T00"},
+          {"ref": "r1340", "n": 7, "nombre": "Escalera · uno, dos, tres y cuatro", "desde": "2026-12-30T00"}
+        ]},
+        {"ref": "tecnica-bombo-m3", "n": 3, "nombre": "Semicorcheas", "items": [
+          {"ref": "r1331", "n": 1, "nombre": "Semicorcheas en el 4"},
+          {"ref": "r1332", "n": 2, "nombre": "Semicorcheas en el 3 y el 4"},
+          {"ref": "r1333", "n": 3, "nombre": "Semicorcheas en el 2, el 3 y el 4"},
+          {"ref": "r1334", "n": 4, "nombre": "Todo semicorcheas"},
+          {"ref": "r1335", "n": 5, "nombre": "Escalera · hasta semicorcheas"}
+        ]},
+        {"ref": "tecnica-bombo-m4", "n": 4, "nombre": "Tresillos", "items": [
+          {"ref": "r1557", "n": 1, "nombre": "Tresillo en el 4", "desde": "2026-12-30T00"},
+          {"ref": "r1558", "n": 2, "nombre": "Tresillos en el 3 y el 4", "desde": "2026-12-30T00"},
+          {"ref": "r1559", "n": 3, "nombre": "Tresillos en el 2, el 3 y el 4", "desde": "2026-12-30T00"},
+          {"ref": "r1560", "n": 4, "nombre": "Todo tresillos", "desde": "2026-12-30T00"},
+          {"ref": "r1561", "n": 5, "nombre": "Escalera · hasta tresillos", "desde": "2026-12-30T00"},
+          {"ref": "r1562", "n": 6, "nombre": "Escalera · las cuatro figuras", "desde": "2026-12-30T00"}
+        ]},
+        {"ref": "tecnica-bombo-m5", "n": 5, "nombre": "Fuerte y suave", "aparte": true, "items": [
+          {"ref": "r1563", "n": 1, "nombre": "Negras · un compás suave y uno fuerte", "desde": "2026-12-30T00"},
+          {"ref": "r1564", "n": 2, "nombre": "Negras · una fuerte y una suave", "desde": "2026-12-30T00"},
+          {"ref": "r1565", "n": 3, "nombre": "Corcheas · fuerte en el número", "desde": "2026-12-30T00"},
+          {"ref": "r1566", "n": 4, "nombre": "Corcheas · fuerte en la «y»", "desde": "2026-12-30T00"},
+          {"ref": "r1567", "n": 5, "nombre": "Semicorcheas · fuerte la primera", "desde": "2026-12-30T00"},
+          {"ref": "r1568", "n": 6, "nombre": "Tresillos · fuerte el primero", "desde": "2026-12-30T00"}
+        ]},
+        {"ref": "tecnica-bombo-m6", "n": 6, "nombre": "En la «y»", "aparte": true, "items": [
+          {"ref": "r1327", "n": 1, "nombre": "En la «y»"},
+          {"ref": "r1569", "n": 2, "nombre": "Un compás en el número y otro en la «y»", "desde": "2026-12-30T00"},
+          {"ref": "r1330", "n": 3, "nombre": "Dos seguidos · desde la «y»"},
+          {"ref": "r1570", "n": 4, "nombre": "Dos seguidos · llegando al pulso", "desde": "2026-12-30T00"}
+        ]}
       ],
       "alias": ["técnica de bombo", "bombo de técnica", "bombo solo", "ejercicios de bombo"]
     },

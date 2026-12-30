@@ -91,7 +91,7 @@ test("cada ritmo y cada estilo tiene su dibujo, con todos los renglones iguales 
 test("cada ejercicio de Técnica tiene su dibujo, y es el mismo que dice su nombre", () => {
   assert.deepEqual(Object.keys(FIGURAS_TECNICA).sort(), refsDe("tecnica").sort());
   const letras = (texto) => texto.toUpperCase().replace(/[^DIB]/g, "");
-  for (const { ref, nombre, detalle } of METODO_DATA.modulos.filter((m) => bloqueDeModulo(m) === "tecnica").flatMap((m) => m.items)) {
+  for (const { ref, nombre, detalle } of METODO_DATA.modulos.filter((m) => bloqueDeModulo(m) === "tecnica").flatMap((m) => m.items || m.grupos.flatMap((g) => g.items))) {
     const { golpes, acentos, frases } = FIGURAS_TECNICA[ref];
     if (!golpes) continue;
     assert.match(golpes, /^[DIBdi. |>[\]]+$/, ref);

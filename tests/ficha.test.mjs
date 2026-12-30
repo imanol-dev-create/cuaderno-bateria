@@ -4,7 +4,7 @@ import {
   cambiarDeDia, completarAlumno, completarDatos, crearMarca, cumpleDeLaSemana, datosQueFaltan, edadDe, elegirOpcion, identificarCancion, limpiarInstrumentos, marcarMetodo, marcasDeAlumno,
   migrarDesdeV1, nombrarLoQueFalta, partirLista, ponerBateria, ponerCumpleanos, ponerEdad, prepararCambio, sacarRetirados, separarFills, separarPedidos, sugerirCanciones, sumarCancion, textoBateria
 } from "../js/ficha.js";
-import { bloqueDeModulo, enTramos, itemsByRef, modulosById, retiradosDelMetodo, urlMetodoParaRef, vistoDelModulo } from "../js/metodo-helper.js";
+import { bloqueDeModulo, enTramos, itemsByRef, modulosById, obtenerEstadoEfectivo, retiradosDelMetodo, urlMetodoParaRef, vistoDelModulo } from "../js/metodo-helper.js";
 import { formatearFecha, leerCumpleanos, normalizarFecha } from "../js/utils.js";
 
 const alumno = (extra = {}) => completarAlumno({ id: "juana", nombre: "Juana Pérez", dia: "jue", orden: 0, ...extra });
@@ -399,4 +399,33 @@ test("Folklore: Chacarera y Zamba se marcan por separado, sin tocar lo que ya es
   assert.deepEqual(marcar({ alcance: "ritmos", numeros: [8, 9] }), ["r1008", "r1009"]);
   assert.deepEqual(marcar({ alcance: "bloque", bloqueLista: 2 }), ["r1008", "r1009", "r1014", "r1015", "r1016", "r1017"]);
   assert.equal(marcar({ alcance: "bloque", bloqueLista: 1 }).length, 17);
+});
+
+test("Bombo en seis módulos: lo de antes queda igual y los 19 nuevos aparecen sin marcar", () => {
+  const deAntes = Array.from({ length: 15 }, (_, i) => `r${1321 + i}`);
+  const bombo = modulosById.get("tecnica-bombo");
+  const todos = bombo.grupos.flatMap((g) => g.items);
+  assert.deepEqual(bombo.grupos.map((g) => g.items.length), [6, 7, 5, 6, 6, 4]);
+  assert.deepEqual(todos.filter((it) => !it.desde).map((it) => it.ref).sort(), deAntes);
+  const estados = (marcas) => Object.fromEntries(todos.map((it) => [it.ref, obtenerEstadoEfectivo(it.ref, marcasDeAlumno(marcas, "a")).estado]));
+  const suelta = (ref, estado, fecha, nota = "") => ({ ...crearMarca("a", ref, estado, nota), fecha });
+
+  // Marcados de a uno: cada uno con lo suyo
+  const deAUno = [suelta("r1327", "bien", "2026-12-25"), suelta("r1328", "proceso", "2026-12-28", "se apura")];
+  assert.deepEqual(Object.entries(estados(deAUno)).filter(([, e]) => e !== "nada"), [["r1328", "proceso"], ["r1327", "bien"]]);
+
+  // Bombo entero, de antes o de ese mismo día pero antes del cambio (guardaba solo el día), con una excepción
+  for (const fecha of ["2026-12-25", "2026-12-30"]) {
+    const e = estados([suelta("modulo-tecnica-bombo", "bien", fecha), suelta("r1335", "nada", fecha)]);
+    for (const it of todos) assert.equal(e[it.ref], it.desde || it.ref === "r1335" ? "nada" : "bien", `${it.ref}, ${fecha}`);
+  }
+
+  // "Todo" de ahora sí los cubre a los 34, y el de un módulo, a los suyos. Lo que decía cada uno no se pierde
+  const ahora = (marcas, pedido) => marcarMetodo({ marcas }, "a", { modulo: "tecnica-bombo", estado: "bien", ...pedido }).filter((o) => o.op === "put").map((o) => o.value);
+  const entero = ahora(deAUno, { alcance: "modulo" });
+  assert.ok(Object.values(estados(entero)).every((e) => e === "bien"));
+  assert.equal(entero.find((m) => m.ref === "r1328").nota, "se apura");
+  assert.equal(ahora([suelta("modulo-tecnica-bombo", "bien", "2026-12-25", "con el talón")], { alcance: "modulo" })[0].nota, "con el talón");
+  const elDos = estados(ahora([suelta("modulo-tecnica-bombo", "bien", "2026-12-25")], { alcance: "grupo", grupo: 2 }));
+  assert.deepEqual(todos.filter((it) => elDos[it.ref] === "nada").map((it) => it.ref), todos.filter((it) => it.desde && !bombo.grupos[1].items.includes(it)).map((it) => it.ref));
 });
