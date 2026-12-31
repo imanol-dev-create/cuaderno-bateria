@@ -1,7 +1,7 @@
 // La ficha del alumno: qué datos tiene y cómo se modifican (SIN pantalla, se prueba con `node --test`).
 
 import { CATALOGO_SEMILLA } from "../data/catalogo-canciones.js";
-import { itemsByRef, obtenerEstadoHeredado, refsInternasDeModulo, resolverAccionMetodo, retiradosDelMetodo } from "./metodo-helper.js";
+import { itemsByRef, leerLinkDelMetodo, obtenerEstadoHeredado, refsInternasDeModulo, resolverAccionMetodo, retiradosDelMetodo } from "./metodo-helper.js";
 import {
   ahoraLocalISO,
   anioDeNacimiento,
@@ -453,8 +453,10 @@ export function sacarRetirados(estado, alumnoIds) {
   });
 }
 
-export function crearExtra(alumnoId, titulo, bloque) {
-  return crearMarca(alumnoId, `extra-${generarId().slice(0, 8)}`, "bien", "", { titulo, bloque });
+/** Algo que no está en el Método. Si es el link de un ritmo armado en el creador, queda con su nombre y se puede abrir. */
+export function crearExtra(alumnoId, texto, bloque) {
+  const { nombre, link } = leerLinkDelMetodo(texto) || { nombre: texto };
+  return crearMarca(alumnoId, `extra-${generarId().slice(0, 8)}`, "bien", "", { titulo: nombre, bloque, ...(link && { link }) });
 }
 
 // ---------- Versión 2 (Fills era una lista de 46) ----------

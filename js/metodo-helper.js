@@ -224,6 +224,21 @@ export function urlMetodoParaRef(ref) {
 }
 
 /**
+ * Un link del Método pegado en un texto (un ritmo del creador, una secuencia…): { nombre, link }, o null si no hay ninguno.
+ * El código del ritmo va entero, tal cual se copió. La dirección es siempre la del Método, aunque el texto diga otra.
+ */
+export function leerLinkDelMetodo(texto) {
+  const link = texto.match(/\S*\/metodo-bateria\/\S*#(\S+)/) || texto.match(/#(crear-\S+)/);
+  if (!link) return null;
+  let suyo = ""; // El creador pone el nombre al final: ~Rock_con_fill
+  try {
+    suyo = decodeURIComponent((link[1].split("~")[1] || "").replaceAll("_", " ")).trim();
+  } catch { /* Un nombre cortado o mal copiado: el link sirve igual */ }
+  const escrito = texto.replace(link[0], " ").replace(/\s+/g, " ").trim();
+  return { nombre: escrito || suyo || (link[1].startsWith("crear-") ? "Ritmo del creador" : "Ritmo del Método"), link: METODO_DATA.base + link[1] };
+}
+
+/**
  * Resuelve y valida una acción `metodo`, dictada o hecha a mano,
  * usando únicamente IDs reales de METODO_DATA.
  */

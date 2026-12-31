@@ -1,7 +1,7 @@
 // La figura de cada break, golpe por golpe. Sale del Método (RHYTHM_CATALOG, en su index.html):
 // si allá cambia un break o se suma uno, se copia acá. Una prueba avisa si a algún break le falta la suya.
 // Un signo por lugar: 4 por pulso, o 6 si son seisillos. Va solo lo que ocupa el break, que siempre termina con el compás.
-// golpes: t tambor, s tambor suave, 1 tom 1, 2 tom 2, c chancha. bombo: b. manos: D derecha, I izquierda.
+// golpes: t tambor, s tambor suave, 1 tom 1, 2 tom 2, c chancha. bombo: b. manos: D derecha, I izquierda. flam: f en los que llevan la notita.
 
 export const FIGURAS = {
   r1511: { golpes: "t...", bombo: "....", manos: "D..." },
@@ -108,6 +108,12 @@ export const FIGURAS = {
   r1160: { golpes: ".tt.1111.tt.cccc", bombo: "b..b....b..b....", manos: ".DI.DIDI.DI.DIDI" },
   r1161: { golpes: "t..t1...tt1.t.cc", bombo: ".bb..bb.........", manos: "D..ID...DID.D.DI" },
   r1162: { golpes: "tt..1111..ccccc.", bombo: "..bb....bb.....b", manos: "DI..DIDI..DIDID." },
+  r1577: { golpes: "t.tt", bombo: "....", manos: "D.DI", flam: "f..." },
+  r1578: { golpes: "t.1c", bombo: "....", manos: "D.DI", flam: "f..." },
+  r1579: { golpes: "t.ttt.tt", bombo: "........", manos: "D.DID.DI", flam: "f...f..." },
+  r1580: { golpes: "ttttt...", bombo: "........", manos: "DIDID...", flam: "....f..." },
+  r1581: { golpes: "11112222cccct...", bombo: "................", manos: "DIDIDIDIDIDID...", flam: "............f..." },
+  r1582: { golpes: "1111t...cccct...", bombo: "................", manos: "DIDID...DIDID...", flam: "....f.......f..." },
   r1136: { golpes: "tttttt", bombo: "......", manos: "DIDIDI", seisillos: true },
   r1137: { golpes: "tttccc", bombo: "......", manos: "DIDIDI", seisillos: true },
   r1138: { golpes: "tt.cc.", bombo: "..b..b", manos: "DI.DI.", seisillos: true },

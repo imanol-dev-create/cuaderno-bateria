@@ -29,7 +29,7 @@ La clave se consigue en [Google AI Studio](https://aistudio.google.com/apikey) (
 | `manifest.webmanifest`, `iconos/` | El nombre y el ícono con que queda instalada. Si cambia el ícono, archivos con otro nombre y subir el `?2` en `index.html`: si no, se instala con el viejo |
 | `css/styles.css` | Todo lo visual. Un color por bloque: repertorio rosado, breaks amarillo |
 | `data/reglas-ia.js` | Modelos de Google y las instrucciones de las tres tareas de la IA |
-| `data/metodo-etapas.js` | Los 33 módulos y 752 ejercicios del Método |
+| `data/metodo-etapas.js` | Los 34 módulos y 764 ejercicios del Método |
 | `data/figuras.js`, `data/figuras-ritmos.js`, `data/figuras-estilos.js`, `data/figuras-tecnica.js` | El dibujo de cada ejercicio, golpe por golpe, copiado del Método |
 | `data/catalogo-canciones.js` | Canciones conocidas, para escribir bien los títulos |
 | `js/ficha.js` | Qué es una ficha y cómo cambia: marcas del Método, canciones y datos |
@@ -48,7 +48,7 @@ La clave se consigue en [Google AI Studio](https://aistudio.google.com/apikey) (
 - **El Método se marca con clics y no pasa por la IA.** Hubo un chat general que anotaba todo y se sacó: entendía mal los bloques y los números.
 - **Cuando cambia el Método** (avisa Imanol) se compara con `data/metodo-etapas.js` y se actualiza ese archivo. Lo marcado va por el ID del Método (`r44`), no por el lugar:
   - *Cambió el orden:* se cambia `n`. Lo marcado sigue.
-  - *Ejercicio nuevo:* va con `desde`, la fecha y `T00` (`"2026-12-30T00"`). No aparece como sabido aunque el bloque estuviera entero. Las marcas guardan también la hora desde el 30/12/2026, y las de antes solo el día: con el `T00`, un "Todo" de ese mismo día pero anterior al cambio tampoco lo cubre. También va su dibujo, en el `data/figuras…` que le toca (una prueba avisa si falta).
+  - *Ejercicio nuevo:* va con `desde`: la fecha y la hora en que se publica acá (`"2026-12-31T01:39"`, hora de Argentina). No aparece como sabido aunque el bloque estuviera entero: un "Todo" anterior no lo cubre, aunque sea de ese mismo día. También va su dibujo, en el `data/figuras…` que le toca (una prueba avisa si falta).
   - *Cambió un golpe:* se cambia en su dibujo.
   - *Ejercicio borrado:* no se saca de la lista, se le pone `baja` y la fecha. Las fichas que lo tenían muestran "Ya no está en el Método", con un botón para sacarlo.
   - *Pasó a otro bloque:* quien tenía el bloque viejo con "Todo" pierde esa marca. Hay que pasarla, y subir `DB_VERSION` y `SCHEMA_VERSION` (`js/storage.js`) para que se haga una sola vez, también con los backups viejos. Ejemplo: `separarFills` (`js/ficha.js`), de cuando Fills dejó de ser una lista de 46.
@@ -56,6 +56,8 @@ La clave se consigue en [Google AI Studio](https://aistudio.google.com/apikey) (
 - **Los nombres y los números son los del Método**, aunque allá se repitan ("2 tiempos · en el tambor" está en casi todas las figuras): lo que los distingue es el dibujo. Solo cambian tres títulos de Seisillos (`TITULOS` en `js/ui-marcar.js`), porque sin el compás dibujado no se entendían.
 - **Ostinatos:** en `data/metodo-etapas.js` está solo la lista de los 7 y la de los 78 ritmos que comparten; `js/metodo-helper.js` los despliega al abrir (`desplegarOstinatos`). El ID es el del Método: `sil3-r67`. Los dibujos tampoco están escritos: se arman con el platillo de uno y el resto del otro (`golpesDe`, en `js/figura.js`).
 - **Bombo (Técnica):** seis módulos que cuentan desde el 1, como en el Método. El 5 y el 6 van `aparte`: no cuentan para "hasta dónde llegó" (`ultimoGrupo`, en `js/metodo-helper.js`).
+- **Flam:** en los dibujos, `flam: "f..."` marca los golpes que llevan la notita tachada (`dibujoDeFlam`, en `js/figura.js`).
+- **Links del creador del Método:** pegados en *Fuera del Método* quedan enteros en `link`, con su nombre y un botón *Abrir* (`leerLinkDelMetodo`, en `js/metodo-helper.js`). Sirven los dos formatos (`#crear-…` y `#crear-v2-…`) y cualquier otro link del Método.
 - **"Sin ver" es una marca como las demás:** manda la más cercana al ejercicio (número, después frase, después módulo).
 - **Si cambia un botón o una pantalla, hay que cambiar `GUIA_DE_LA_APP`** (`data/reglas-ia.js`): es lo que *Preguntar* sabe de cómo se usa la app. Una prueba avisa si nombra un botón que ya no existe.
 - **Dos modelos, los dos gratis** (`MODELOS` en `data/reglas-ia.js`): se prueba primero el más inteligente y, si no contesta o se quedó sin cupo (unas 20 consultas por día; el liviano, unas 500), sigue solo con el liviano, con las mismas reglas. Si Google les cambia el nombre, se cambia ahí.

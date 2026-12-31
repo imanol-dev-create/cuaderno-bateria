@@ -1,9 +1,9 @@
-// Mapa exacto del Método de Batería (extraído del código publicado el 2026-12-30).
+// Mapa exacto del Método de Batería (extraído del código publicado el 2026-12-31).
 // NO editar a mano: si el Método suma ejercicios o módulos, reemplazar este bloque con el JSON nuevo.
-// 8 categorías · 33 módulos · 752 referencias estables.
+// 8 categorías · 34 módulos · 764 referencias estables.
 
 export const METODO_DATA = {
-  "version": "2026-12-30",
+  "version": "2026-12-31",
   "base": "https://imanol-dev-create.github.io/metodo-bateria/#",
   "categorias": [
     {"nombre": "Base", "modulos": ["inicial", "bombo-uno-y-tres", "sin-bombo-en-el-tres", "bombo-y-del-dos", "en-negras", "tambor-variado"]},
@@ -13,7 +13,7 @@ export const METODO_DATA = {
     {"nombre": "Derecha e izquierda", "modulos": ["ostinato-a-dos-manos", "tresillos-a-dos-manos"]},
     {"nombre": "Fills", "modulos": ["fills", "mas-fills", "seisillos"]},
     {"nombre": "Estilos", "modulos": ["reggae", "jazz", "cumbia", "ritmos-latinos", "folklore", "candombe", "flamenco"]},
-    {"nombre": "Técnica", "modulos": ["palillos", "acentos", "tecnica-bombo", "tecnica-bombo-y-tambor", "stickings", "paradiddle", "fraseos-lineales"]}
+    {"nombre": "Técnica", "modulos": ["palillos", "acentos", "tecnica-bombo", "tecnica-bombo-y-tambor", "stickings", "paradiddle", "flam", "fraseos-lineales"]}
   ],
   "modulos": [
     {
@@ -614,7 +614,7 @@ export const METODO_DATA = {
       "id": "mas-fills",
       "num": null,
       "nombre": "Más fills",
-      "subtitulo": "Con bombo y grupos",
+      "subtitulo": "Bombo, grupos y flam",
       "categoria": "Fills",
       "tipo": "lista",
       "unidad": "ritmo",
@@ -622,7 +622,8 @@ export const METODO_DATA = {
         {"nombre": "Con bombo", "desde": 1, "hasta": 5},
         {"nombre": "Dobles y paradiddle", "desde": 6, "hasta": 8},
         {"nombre": "Grupos de 3, 5 y 7", "desde": 9, "hasta": 11},
-        {"nombre": "Fraseos lineales", "desde": 12, "hasta": 21}
+        {"nombre": "Fraseos lineales", "desde": 12, "hasta": 21},
+        {"nombre": "Con flam", "desde": 22, "hasta": 27}
       ],
       "items": [
         {"ref": "r1104", "n": 1, "nombre": "D I D y bombo"},
@@ -645,9 +646,15 @@ export const METODO_DATA = {
         {"ref": "r1135", "n": 18, "nombre": "Grupos de 6 con bombo"},
         {"ref": "r1160", "n": 19, "nombre": "3 5 3 5"},
         {"ref": "r1161", "n": 20, "nombre": "Semis cortadas"},
-        {"ref": "r1162", "n": 21, "nombre": "4 6 6"}
+        {"ref": "r1162", "n": 21, "nombre": "4 6 6"},
+        {"ref": "r1577", "n": 22, "nombre": "1 tiempo · flam y D I", "desde": "2026-12-31T01:39"},
+        {"ref": "r1578", "n": 23, "nombre": "1 tiempo · flam, tom 1 y chancha", "desde": "2026-12-31T01:39"},
+        {"ref": "r1579", "n": 24, "nombre": "2 tiempos · flam y D I, dos veces", "desde": "2026-12-31T01:39"},
+        {"ref": "r1580", "n": 25, "nombre": "2 tiempos · semis y flam en el 4", "desde": "2026-12-31T01:39"},
+        {"ref": "r1581", "n": 26, "nombre": "4 tiempos · semis por los toms y flam en el 4", "desde": "2026-12-31T01:39"},
+        {"ref": "r1582", "n": 27, "nombre": "4 tiempos · flam en el 2 y en el 4", "desde": "2026-12-31T01:39"}
       ],
-      "alias": ["más fills", "fills con bombo", "breaks con bombo", "fills de dobles", "fills lineales"]
+      "alias": ["más fills", "fills con bombo", "breaks con bombo", "fills de dobles", "fills lineales", "fills con flam"]
     },
     {
       "id": "seisillos",
@@ -1090,6 +1097,27 @@ export const METODO_DATA = {
         {"ref": "r1393", "n": 3, "nombre": "Platos, bombo y toms", "corto": "Platos"}
       ],
       "alias": ["paradiddle", "los paradiddles"]
+    },
+    {
+      "id": "flam",
+      "num": null,
+      "nombre": "Flam",
+      "categoria": "Técnica",
+      "tipo": "lista",
+      "unidad": "ejercicio",
+      "bloques": [
+        {"nombre": "El flam", "desde": 1, "hasta": 3},
+        {"nombre": "Combinado", "desde": 4, "hasta": 6}
+      ],
+      "items": [
+        {"ref": "r1571", "n": 1, "nombre": "Con la derecha", "desde": "2026-12-31T01:39"},
+        {"ref": "r1572", "n": 2, "nombre": "Con la izquierda", "desde": "2026-12-31T01:39"},
+        {"ref": "r1573", "n": 3, "nombre": "Una y una", "desde": "2026-12-31T01:39"},
+        {"ref": "r1574", "n": 4, "nombre": "Flam y golpe · flam tap", "desde": "2026-12-31T01:39"},
+        {"ref": "r1575", "n": 5, "nombre": "Paradiddle con flam", "desde": "2026-12-31T01:39"},
+        {"ref": "r1576", "n": 6, "nombre": "Flam en tresillos · flam accent", "desde": "2026-12-31T01:39"}
+      ],
+      "alias": ["flam", "flams", "los flams"]
     },
     {
       "id": "fraseos-lineales",

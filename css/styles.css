@@ -502,6 +502,11 @@ h1 {
 .figura__golpe.golpe--B { --mano: #fb7185; }
 .figura .figura__golpe circle { fill: var(--mano); stroke-width: 1.4; }
 .figura .figura__golpe.suave circle { fill: #fff; stroke: var(--mano); stroke-width: 1.8; }
+.figura .figura__flam ellipse { fill: currentColor; stroke: none; }
+.figura .figura__flam path { stroke-width: 1.5; stroke-linecap: round; }
+.figura__flam text { font-size: 10px; font-weight: 900; }
+.figura .flam--D text { fill: #c2410c; }
+.figura .flam--I text { fill: #0369a1; }
 .fila__texto .figura { margin-top: 0.25rem; padding-left: 0; }
 .modulos .modulo:has(.figura), .modulos .frase:has(.figura) { column-span: all; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 27.5rem), 1fr)); gap: 0.9rem 1.2rem; }
 .modulos .modulo:has(.figura) > :not(.fila), .modulos .frase:has(.figura) > :not(.fila) { grid-column: 1 / -1; }

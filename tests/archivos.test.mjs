@@ -107,3 +107,14 @@ test("el bombo que se ve en cada frase de Bombo en semis es el de todos sus ritm
   assert.ok(frases.every((f) => f.size === 1));
   assert.equal(new Set(frases.flatMap((f) => [...f])).size, frases.length);
 });
+
+test("la notita del flam va solo donde hay un golpe, y justo en los ejercicios de flam", () => {
+  const conFlam = Object.entries({ ...FIGURAS, ...FIGURAS_TECNICA }).filter(([, f]) => f.flam);
+  const items = METODO_DATA.modulos.flatMap((m) => m.items || m.grupos.flatMap((g) => g.items.map((it) => it)));
+  const queLoDicen = [...METODO_DATA.modulos.find((m) => m.id === "flam").items, ...items.filter((it) => /· .*flam/.test(it.nombre || ""))].map((it) => it.ref);
+  assert.deepEqual(conFlam.map(([ref]) => ref).sort(), [...new Set(queLoDicen)].sort());
+  for (const [ref, { golpes, flam }] of conFlam) {
+    assert.equal(forma(flam), forma(golpes), ref);
+    [...flam].forEach((f, i) => assert.ok(f !== "f" || /[^ .]/.test(golpes[i]), `${ref}, lugar ${i + 1}`));
+  }
+});

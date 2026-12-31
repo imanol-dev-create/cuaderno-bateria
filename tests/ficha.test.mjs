@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  cambiarDeDia, completarAlumno, completarDatos, crearMarca, cumpleDeLaSemana, datosQueFaltan, edadDe, elegirOpcion, identificarCancion, limpiarInstrumentos, marcarMetodo, marcasDeAlumno,
+  cambiarDeDia, completarAlumno, completarDatos, crearExtra, crearMarca, cumpleDeLaSemana, datosQueFaltan, edadDe, elegirOpcion, identificarCancion, limpiarInstrumentos, marcarMetodo, marcasDeAlumno,
   migrarDesdeV1, nombrarLoQueFalta, partirLista, ponerBateria, ponerCumpleanos, ponerEdad, prepararCambio, sacarRetirados, separarFills, separarPedidos, sugerirCanciones, sumarCancion, textoBateria
 } from "../js/ficha.js";
-import { bloqueDeModulo, enTramos, itemsByRef, modulosById, obtenerEstadoEfectivo, retiradosDelMetodo, urlMetodoParaRef, vistoDelModulo } from "../js/metodo-helper.js";
+import { bloqueDeModulo, enTramos, itemsByRef, leerLinkDelMetodo, modulosById, obtenerEstadoEfectivo, retiradosDelMetodo, urlMetodoParaRef, vistoDelModulo } from "../js/metodo-helper.js";
 import { formatearFecha, leerCumpleanos, normalizarFecha } from "../js/utils.js";
 
 const alumno = (extra = {}) => completarAlumno({ id: "juana", nombre: "Juana Pérez", dia: "jue", orden: 0, ...extra });
@@ -226,7 +226,7 @@ test("cambiar de día: queda último en el nuevo", () => {
 test("cada módulo cae en una columna", () => {
   const cuenta = {};
   for (const m of modulosById.values()) cuenta[bloqueDeModulo(m)] = (cuenta[bloqueDeModulo(m)] || 0) + 1;
-  assert.deepEqual(cuenta, { ritmos: 16, breaks: 3, estilos: 7, tecnica: 7 });
+  assert.deepEqual(cuenta, { ritmos: 16, breaks: 3, estilos: 7, tecnica: 8 });
 });
 
 test("batería: acústica o electrónica, y el detalle no se pierde", () => {
@@ -428,4 +428,37 @@ test("Bombo en seis módulos: lo de antes queda igual y los 19 nuevos aparecen s
   assert.equal(ahora([suelta("modulo-tecnica-bombo", "bien", "2026-12-25", "con el talón")], { alcance: "modulo" })[0].nota, "con el talón");
   const elDos = estados(ahora([suelta("modulo-tecnica-bombo", "bien", "2026-12-25")], { alcance: "grupo", grupo: 2 }));
   assert.deepEqual(todos.filter((it) => elDos[it.ref] === "nada").map((it) => it.ref), todos.filter((it) => it.desde && !bombo.grupos[1].items.includes(it)).map((it) => it.ref));
+});
+
+test("Más fills con flam y Técnica · Flam: aparecen sin marcar, también en quien tenía todo", () => {
+  const [masFills, flam] = [modulosById.get("mas-fills"), modulosById.get("flam")];
+  assert.deepEqual(flam.items.map((it) => it.ref), ["r1571", "r1572", "r1573", "r1574", "r1575", "r1576"]);
+  assert.deepEqual(masFills.items.filter((it) => it.desde).map((it) => [it.ref, it.n]), [22, 23, 24, 25, 26, 27].map((n) => [`r${1555 + n}`, n]));
+  const antes = [{ ...crearMarca("a", "modulo-mas-fills", "bien", "le encantan"), fecha: "2026-12-30T23:10:00-03:00" }];
+  const v = vistoDelModulo(masFills, marcasDeAlumno(antes, "a"));
+  assert.equal(v.vistos.length, 21);
+  assert.deepEqual(v.faltan, [22, 23, 24, 25, 26, 27]);
+  const ahora = marcarMetodo({ marcas: antes }, "a", { modulo: "mas-fills", alcance: "modulo", estado: "bien" }).map((o) => o.value);
+  assert.equal(vistoDelModulo(masFills, marcasDeAlumno(ahora, "a")).completo, true);
+  assert.equal(ahora[0].nota, "le encantan");
+});
+
+test("el link de un ritmo del creador queda entero, con su nombre, y siempre abre el Método", () => {
+  const base = "https://imanol-dev-create.github.io/metodo-bateria/";
+  const v2 = "#crear-v2-2hkh02hsh02hkh02hsh0-92bpm~Rock_con_fill_%C2%A1ya%21";
+  for (const [texto, nombre, link] of [
+    [base + v2, "Rock con fill ¡ya!", base + v2],
+    [`${base}?v=2#crear-corcheas-1000200010002000`, "Ritmo del creador", `${base}#crear-corcheas-1000200010002000`],
+    [`Groove de Juana ${base}${v2}`, "Groove de Juana", base + v2],
+    ["#crear-corcheas-1000200010002000", "Ritmo del creador", `${base}#crear-corcheas-1000200010002000`],
+    [`${base}#seq=1-44-7-ride-92bpm`, "Ritmo del Método", `${base}#seq=1-44-7-ride-92bpm`],
+    [`https://otra-pagina.com/metodo-bateria/${v2}`, "Rock con fill ¡ya!", base + v2],
+    [`${base}#crear-v2-2hkh0~mal%`, "Ritmo del creador", `${base}#crear-v2-2hkh0~mal%`]
+  ]) {
+    assert.deepEqual(leerLinkDelMetodo(texto), { nombre, link }, texto);
+    const extra = crearExtra("a", texto, "ritmos");
+    assert.deepEqual([extra.titulo, extra.link], [nombre, link]);
+  }
+  assert.equal(leerLinkDelMetodo("Break de la murga #2"), null);
+  assert.ok(!("link" in crearExtra("a", "Break de la murga", "breaks")));
 });

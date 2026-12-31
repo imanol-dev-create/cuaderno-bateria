@@ -1,9 +1,10 @@
-// El dibujo de cada ejercicio de Técnica. Sale del Método (TECH_STICKS, TECH_ACCENTS, TECH_KICK_MODULES y los demás, en su index.html):
+// El dibujo de cada ejercicio de Técnica. Sale del Método (TECH_STICKS, TECH_ACCENTS, TECH_KICK_MODULES, TECH_FLAMS y los demás, en su index.html):
 // si allá cambia un ejercicio o se suma uno, se copia acá. Una prueba avisa si a alguno le falta el suyo.
 // golpes: D derecha, I izquierda, B bombo, d derecha con bombo, i izquierda con bombo. Un espacio entre pulsos y una barra entre compases.
 //   "D > DI > DIDI": los pasos de una escalera. En Acentos, un paso por cada lugar donde cae el acento.
 //   "[DB][DIBB]": grupos, que se repiten sin parar y no arrancan siempre en el 1. Por eso van sin la cuenta.
 // acentos: ^ arriba del golpe fuerte; los demás van suaves (en Bombo, solo en "Fuerte y suave"). frases: de a cuántos golpes se agrupa el compás.
+// flam: f en los que llevan la notita antes, que toca la otra mano.
 // Los dos últimos de Paradiddle van con tambores y platillos, como en figuras-estilos.js.
 
 export const FIGURAS_TECNICA = {
@@ -92,6 +93,13 @@ export const FIGURAS_TECNICA = {
   r1391: { golpes: "DI DD ID II", acentos: "^. .. ^. ..", frases: "4 4" },
   r1392: { tambor: "cs ss 1s ss", manos: "DI DD ID II" },
   r1393: { platillo: "r. .. !. ..", tambor: ".t cc .t 11", bombo: "b. .. b. ..", pie: "p. p. p. p.", manos: "DI DD ID II" },
+
+  r1571: { golpes: "D D D D", flam: "f f f f" },
+  r1572: { golpes: "I I I I", flam: "f f f f" },
+  r1573: { golpes: "D I D I", flam: "f f f f" },
+  r1574: { golpes: "DD II DD II", flam: "f. f. f. f." },
+  r1575: { golpes: "DI DD ID II", flam: "f. .. f. .." },
+  r1576: { golpes: "DID IDI DID IDI", flam: "f.. f.. f.. f.." },
 
   r1371: { golpes: "[DB]" },
   r1372: { golpes: "[DIBB]" },

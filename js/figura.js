@@ -127,23 +127,23 @@ const FILAS = [[/[Dd]/, "D"], [/[Ii]/, "I"], [/[Bdi]/, "B"]]; // Derecha, izquie
 const ANCHO_GOLPE = 17;
 
 /** Técnica: cada golpe es un círculo con su letra. Los grupos, las frases y los pasos de una escalera van en recuadros. */
-function dibujarTecnica({ golpes, acentos = "", frases = "" }) {
+function dibujarTecnica({ golpes, acentos = "", frases = "", flam = "" }) {
   const [conPasos, conGrupos] = [golpes.includes(">"), golpes.includes("[")];
   const filas = FILAS.filter(([, letra]) => (letra === "B" ? /[Bdi]/ : /[DIdi]/).test(golpes));
-  const alto = acentos ? 23 : 18;
+  const alto = flam ? 26 : acentos ? 23 : 18;
   const arriba = conPasos || conGrupos ? 0 : 14;
   const y = (fila) => arriba + (acentos ? 18 : 12) + fila * alto;
-  const abajo = y(filas.length - 1) + 11;
+  const abajo = y(filas.length - 1) + (flam ? 19 : 11);
   const lugares = [];
   const partes = [];
   const recuadro = (desde, hasta, par) => svg("rect", { class: `figura__recuadro ${par ? "par" : ""}`, x: desde, y: arriba + 1, width: hasta - desde, height: abajo - arriba - 1, rx: 5 });
 
-  let x = conPasos ? 3 : 1;
+  let x = conPasos ? 3 : flam ? 14 : 1;
   let [desde, compas, pulso, i] = [0, 0, 0, 0];
   const cerrar = () => partes.push(recuadro(desde, x + 2));
   [...golpes].forEach((golpe, letra) => {
     if (golpe === " ") {
-      x += 8;
+      x += flam ? 20 : 8; // Que entre la notita
       pulso += 1;
       i = 0;
     } else if (golpe === "|") {
@@ -184,6 +184,7 @@ function dibujarTecnica({ golpes, acentos = "", frases = "" }) {
     for (const l of lugares) {
       if (suena.test(l.golpe)) partes.push(dibujoDeGolpe(letra, l.x, y(fila), acentos && (acentos[l.letra] === "^" ? "fuerte" : "suave")));
       else partes.push(svg("circle", { class: "figura__nada", cx: l.x, cy: y(fila), r: 1.2 }));
+      if (flam[l.letra] === "f" && suena.test(l.golpe)) partes.push(dibujoDeFlam(l.x, y(fila), letra === "D" ? "I" : "D"));
     }
   });
   return enSvg(x + 3, abajo + 2, partes, "figura--ritmo");
@@ -194,6 +195,14 @@ function dibujoDeGolpe(letra, x, y, fuerza) {
     svg("circle", { r: fuerza === "suave" ? 6.6 : 7.7 }),
     svg("text", { y: 3.9 }, letra),
     ...(fuerza === "fuerte" ? [dibujoDeAcento(-12.5)] : []));
+}
+
+/** La notita tachada del flam, a la izquierda de su golpe. En Técnica va también la mano que la toca, que es la otra. */
+function dibujoDeFlam(x, y, mano) {
+  return svg("g", { class: `figura__flam ${mano ? `flam--${mano}` : ""}`, transform: `translate(${x - 15} ${y})` },
+    svg("ellipse", { cx: -1.5, cy: 4.6, rx: 3.6, ry: 2.6, transform: "rotate(-20 -1.5 4.6)" }),
+    svg("path", { d: "M1.7 4V-10.5c0.5 3.4 4.2 3.7 3.4 8M-3.6 -1.4L5.8 -7.4" }),
+    ...(mano ? [svg("text", { x: -1, y: 17 }, mano)] : []));
 }
 
 const dibujoDeAcento = (y) => svg("path", { d: `M-3.4 ${y - 2.6}L3.6 ${y}L-3.4 ${y + 2.6}` });
@@ -219,11 +228,12 @@ function dibujoDePie(x, y) {
     svg("ellipse", { cy: -4, rx: 7, ry: 2.3 }), svg("path", { d: "M0 -1.7V3M-5 6.2L5 2.2" }));
 }
 
-function dibujar({ golpes, bombo, manos, seisillos }, conManos) {
+function dibujar({ golpes, bombo, manos, seisillos, flam = "" }, conManos) {
   const porPulso = seisillos ? 6 : 4;
   const paso = seisillos ? 16 : 18;
   const pulsos = golpes.length / porPulso;
-  const x = (i) => 9 + i * paso + Math.floor(i / porPulso) * ENTRE_PULSOS;
+  const [margen, entrePulsos] = [flam[0] === "f" ? 23 : 9, ENTRE_PULSOS + (flam ? 7 : 0)]; // La notita del flam va a la izquierda del golpe
+  const x = (i) => margen + i * paso + Math.floor(i / porPulso) * entrePulsos;
   // Las letras van en el renglón del bombo, para no ocupar tanto alto, salvo que mano y bombo toquen a la vez
   const aLaVez = [...bombo].some((b, i) => b === "b" && manos[i] !== ".");
   const yManos = aLaVez ? 77 : 57;
@@ -239,6 +249,7 @@ function dibujar({ golpes, bombo, manos, seisillos }, conManos) {
     if (!tambor && !conBombo) continue;
     partes.push(svg("path", { class: "figura__plica", d: `M${x(i)} ${Y.barra - 1.8}V${conBombo ? Y.bombo : Y.tambor}` }));
     if (tambor) partes.push(dibujoDeTambor(tambor, x(i), Y.tambor));
+    if (flam[i] === "f") partes.push(dibujoDeFlam(x(i), Y.tambor));
     if (conBombo) partes.push(dibujoDeBombo(x(i), Y.bombo));
     if (conManos && manos[i] !== ".") partes.push(svg("text", { x: x(i), y: yManos }, manos[i]));
   }

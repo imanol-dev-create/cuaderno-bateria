@@ -182,6 +182,7 @@ function fueraDelMetodo(app, a, bloque, marcas) {
         boton(`pad pad--${x.estado}`, el("b", null, "✓"), () => cambiar(x, { estado: x.estado === "bien" ? "proceso" : "bien" }), { title: NOMBRE_ESTADO[x.estado], "aria-label": `${x.titulo}, ${NOMBRE_ESTADO[x.estado]}` }),
         el("input", { type: "text", className: "campo", value: x.titulo, "aria-label": "Nombre", "data-foco": `${x.ref}-titulo`, onChange: (ev) => ev.target.value.trim() && cambiar(x, { titulo: ev.target.value.trim() }) }),
         el("input", { type: "text", className: "campo", value: x.nota, placeholder: "Aclaración", "aria-label": "Aclaración", "data-foco": `${x.ref}-nota`, onChange: (ev) => cambiar(x, { nota: ev.target.value.trim() }) }),
+        x.link && el("a", { className: "boton", href: x.link, target: "_blank", rel: "noopener", "aria-label": `Abrir ${x.titulo} en el Método` }, "Abrir"),
         boton("boton boton--peligro", "Quitar", () => app.cambiar(() => [{ store: "marcas", op: "delete", key: x.key }], `Quitaste ${x.titulo}`)))),
       el("form", {
         className: "extra",
@@ -191,9 +192,10 @@ function fueraDelMetodo(app, a, bloque, marcas) {
           const titulo = entrada.value.trim();
           if (!titulo) return;
           entrada.value = "";
-          app.cambiar(() => [{ store: "marcas", op: "put", value: crearExtra(a.id, titulo, bloque) }], `Sumaste ${titulo}`);
+          const extra = crearExtra(a.id, titulo, bloque);
+          app.cambiar(() => [{ store: "marcas", op: "put", value: extra }], `Sumaste ${extra.titulo}`);
         }
       },
-        el("input", { type: "text", className: "campo", placeholder: "Algo que inventaron o que no está en el Método", "aria-label": "Algo que no está en el Método", "data-foco": "nuevo-extra", autocomplete: "off" }),
+        el("input", { type: "text", className: "campo", placeholder: "Algo que inventaron, o el link de un ritmo del creador", "aria-label": "Algo que no está en el Método", "data-foco": "nuevo-extra", autocomplete: "off" }),
         el("button", { type: "submit", className: "boton boton--fuerte" }, "Sumar")))));
 }

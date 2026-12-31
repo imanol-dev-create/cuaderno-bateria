@@ -204,7 +204,8 @@ function tarjetaModulo(v, { conNombres, entero = false }) {
 
 function tarjetaExtra(marca) {
   return el("article", { className: "tarjeta modulo" },
-    el("div", { className: "modulo__cabeza" }, el("h3", null, marca.titulo || "Sin nombre")),
+    el("div", { className: "modulo__cabeza" }, el("h3", null, marca.titulo || "Sin nombre"),
+      marca.link && el("a", { className: "boton boton--chico", href: marca.link, target: "_blank", rel: "noopener", "aria-label": `Abrir ${marca.titulo} en el Método` }, "Abrir")),
     aclaracion(marca) && el("p", { className: "modulo__nota" }, aclaracion(marca)));
 }
 
