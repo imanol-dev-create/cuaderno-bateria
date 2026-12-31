@@ -5,7 +5,7 @@ import {
   FORMATO_CANCIONES, FORMATO_DATOS, GEMINI_API_BASE, LIVIANO, MODELOS
 } from "../data/reglas-ia.js";
 import {
-  cancionesConocidas, datosQueFaltan, deLaUltimaALaPrimera, detalleCancion, edadDe, faltaTipoDeBateria, marcasDeAlumno, NIVELES, nombrarLoQueFalta, OPCIONES, textoBateria, textoEdad
+  cancionesConocidas, datosQueFaltan, deLaUltimaALaPrimera, detalleCancion, edadDe, extrasDe, faltaTipoDeBateria, marcasDeAlumno, NIVELES, nombrarLoQueFalta, OPCIONES, textoBateria, textoEdad
 } from "./ficha.js";
 import { bloqueDeModulo, enTramos, generarResumenParaIA, modulosById, nombreModuloConNumero, ultimoGrupo, vistoDelModulo } from "./metodo-helper.js";
 import {
@@ -129,7 +129,7 @@ export function describirFichas({ estado, alumnoActivoId, soloDe = null }) {
     const marcas = marcasDeAlumno(estado.marcas, a.id);
     return [a, {
       modulos: [...modulosById.values()].map((m) => vistoDelModulo(m, marcas)).filter(Boolean),
-      extras: [...marcas.values()].filter((m) => m.ref.startsWith("extra-"))
+      extras: extrasDe(marcas)
     }];
   }));
   const conFecha = activos.filter((a) => /^\d{4}/.test(a.datos.primeraClase)).sort((x, y) => x.datos.primeraClase.localeCompare(y.datos.primeraClase));

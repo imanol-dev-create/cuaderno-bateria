@@ -134,7 +134,7 @@ function todoJunto(app, a) {
   const micro = microfonoPara(campo, (mensaje) => app.avisar(mensaje));
   const enviar = el("button", { type: "submit", className: "boton boton--fuerte" }, "Completar");
   return el("form", {
-    className: "todo-junto",
+    className: "todo-junto", "data-queda": "todo-junto",
     onSubmit: async (ev) => {
       ev.preventDefault();
       await micro.terminar();
@@ -186,7 +186,7 @@ function lista({ app, a, campo, clave, titulo, className, ejemplo, crear }) {
       }),
       boton("renglon__quitar", "Quitar", () => app.editarAlumno(a.id, (al) => (al[campo] = al[campo].filter((y) => y.id !== x.id)), `Quitaste «${x[clave]}»`)))),
     el("form", {
-      className: "renglon renglon--nuevo",
+      className: "renglon renglon--nuevo", "data-queda": `nuevo-${campo}`,
       onSubmit: (ev) => {
         ev.preventDefault();
         const entrada = ev.target.elements[0];

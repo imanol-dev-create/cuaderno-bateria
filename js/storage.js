@@ -3,7 +3,7 @@
 // con prefijo `cuaderno_` y NUNCA `localStorage.clear()`.
 
 import { completarAlumno, migrarDesdeV1, separarFills } from "./ficha.js";
-import { ahoraLocalISO, generarId, hoyLocal } from "./utils.js";
+import { ahoraLocalISO, hoyLocal } from "./utils.js";
 
 const DB_NAME = "cuaderno_bateria";
 const DB_VERSION = 3;
@@ -37,17 +37,33 @@ export function escribirLS(clave, valor) {
 
 // ---------- Navegador ----------
 
-/** Avisa si la app está abierta en dos pestañas: cada una pisaría los cambios de la otra. */
-export function iniciarDetectorPestanaDuplicada(onDuplicada) {
+let canal = null; // Con las otras pestañas de la app, si hay
+
+/**
+ * Avisa si la app está abierta en dos pestañas, y cuándo deja de estarlo: alHaber(true | false).
+ * alCambiar corre cuando la otra guardó algo: hay que volver a leer, o el próximo cambio de esta pisaría lo de aquella.
+ */
+export function vigilarOtraPestana({ alHaber, alCambiar }) {
   if (typeof BroadcastChannel === "undefined") return;
-  const yo = generarId();
-  const canal = new BroadcastChannel("cuaderno_bateria_pestanas");
+  canal = new BroadcastChannel("cuaderno_bateria_pestanas");
+  const decir = (type) => canal.postMessage({ type });
   canal.onmessage = ({ data }) => {
-    if (!data || data.from === yo) return;
-    if (data.type === "PING") canal.postMessage({ type: "PONG", from: yo });
-    onDuplicada();
+    if (data?.type === "CAMBIO") {
+      alCambiar();
+      return;
+    }
+    const seFue = data?.type === "CHAU";
+    alHaber(!seFue);
+    if (seFue) decir("PING"); // Por si queda una tercera
+    else if (data?.type === "PING") decir("PONG");
   };
-  canal.postMessage({ type: "PING", from: yo });
+  decir("PING");
+  addEventListener("pagehide", () => decir("CHAU"));
+  addEventListener("pageshow", (ev) => { // Volvió con el botón Atrás: mientras tanto pudo cambiar algo
+    if (!ev.persisted) return;
+    decir("PING");
+    alCambiar();
+  });
 }
 
 /** Pide que el navegador no borre los datos por falta de espacio. */
@@ -120,7 +136,8 @@ async function escribirTodoONada(trabajo) {
     tx.abort();
     throw err;
   }
-  return fin;
+  await fin;
+  canal?.postMessage({ type: "CAMBIO" });
 }
 
 export async function cargarEstado() {

@@ -51,20 +51,25 @@ function sumar(app, a) {
   const enviarBoton = boton("boton boton--fuerte", "Sumar", () => enviar());
 
   function sugerir() {
-    const lista = partirLista(campo.value).length === 1 && !campo.readOnly ? sugerirCanciones(campo.value, a, app.estado.alumnos) : [];
+    const lista = partirLista(campo.value).length === 1 && !campo.readOnly ? sugerirCanciones(campo.value, app.alumno(), app.estado.alumnos) : [];
     sugerencias.replaceChildren(...lista.map((c) => boton("sugerencia", [c.titulo, c.artista && el("small", null, c.artista)], () => {
-      campo.value = "";
+      vaciar();
       agregar(app, a, [{ titulo: c.titulo, artista: c.artista || "" }]);
     })));
+  }
+
+  function vaciar() {
+    campo.value = "";
+    campo.dispatchEvent(new Event("input")); // Vuelve a su alto y sin sugerencias
   }
 
   async function enviar() {
     await micro.terminar();
     const dicho = campo.value.trim();
-    if (!dicho) return;
+    if (!dicho || enviarBoton.disabled) return;
     const locales = partirLista(dicho).map((t) => identificarCancion(t, "", app.estado.alumnos));
     if (locales.length === 1 && locales[0].conocida) {
-      campo.value = "";
+      vaciar();
       agregar(app, a, locales);
       return;
     }
@@ -82,7 +87,7 @@ function sumar(app, a) {
     app.pintar();
   }
 
-  return el("section", { className: "sumar-canciones" },
+  return el("section", { className: "sumar-canciones", "data-queda": "sumar-canciones" },
     el("div", { className: "sumar-canciones__fila" }, campo, micro.boton, enviarBoton),
     sugerencias,
     casillaDeAhora());

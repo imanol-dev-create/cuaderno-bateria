@@ -1,7 +1,7 @@
 // Arranque, navegación y guardado. Todo cambio pasa por `cambiar`, de a uno por vez y con Deshacer.
 
 import { completarAlumno, prepararCambio } from "./ficha.js";
-import { cargarEstado, guardar, iniciarDetectorPestanaDuplicada, pedirPersistencia } from "./storage.js";
+import { cargarEstado, guardar, pedirPersistencia, vigilarOtraPestana } from "./storage.js";
 import { boton, clonar, el } from "./utils.js";
 import { abrirAjustes, vistaAlumnos } from "./ui-alumnos.js";
 import { vistaDatos } from "./ui-datos.js";
@@ -69,7 +69,10 @@ function pintar() {
   const altura = mismaVista ? pantalla.scrollTop : 0;
 
   pantalla.className = `pantalla pantalla--${app.ruta.vista} ${app.ruta.bloque ? `bloque bloque--${app.ruta.bloque}` : ""}`;
-  pantalla.replaceChildren(VISTAS[app.ruta.vista](app));
+  const vista = VISTAS[app.ruta.vista](app);
+  // Donde se suma algo nuevo queda el mismo casillero: no se corta lo que está escribiendo o dictando, ni lo que espera de la IA
+  if (mismaVista) for (const n of pantalla.querySelectorAll("[data-queda]")) vista.querySelector(`[data-queda="${n.dataset.queda}"]`)?.replaceWith(n);
+  pantalla.replaceChildren(vista);
   pantalla.scrollTop = altura;
   for (const [clave, top] of alturas) {
     const n = pantalla.querySelector(`[data-scroll="${clave}"]`);
@@ -143,11 +146,16 @@ function editarAlumno(id, editar, mensaje = "") {
   }, mensaje);
 }
 
-async function recargar() {
-  await cola;
-  app.estado = await cargarEstado();
-  deshacerPendiente = null;
-  pintar();
+/** Vuelve a leer todo. Espera su turno, así no se cruza con algo que se está guardando. */
+function recargar() {
+  const turno = cola.then(async () => {
+    app.estado = await cargarEstado();
+    deshacerPendiente = null;
+    $("toast").hidden = true;
+    pintar();
+  });
+  cola = turno.catch(() => {});
+  return turno;
 }
 
 // ---------- Avisos y carteles ----------
@@ -207,7 +215,7 @@ async function iniciar() {
   });
   // Si quedó abierta de un día para el otro, al volver marca el día que corresponde
   document.addEventListener("visibilitychange", () => !document.hidden && app.ruta.vista === "alumnos" && pintar());
-  iniciarDetectorPestanaDuplicada(() => ($("aviso-pestana").hidden = false));
+  vigilarOtraPestana({ alHaber: (hay) => ($("aviso-pestana").hidden = !hay), alCambiar: recargar });
   pintar();
   pedirPersistencia();
 }

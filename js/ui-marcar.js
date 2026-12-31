@@ -2,7 +2,7 @@
 // Un clic: lo sabe. Otro: lo vimos, pero todavía no le sale. Otro: se borra.
 
 import { METODO_DATA } from "../data/metodo-etapas.js";
-import { BLOQUES, crearExtra, marcarMetodo, marcasDeAlumno } from "./ficha.js";
+import { BLOQUES, crearExtra, extrasDe, marcarMetodo, marcasDeAlumno } from "./ficha.js";
 import { figuraDe, figuraDelGrupo } from "./figura.js";
 import { activos, bloqueDeModulo, modulosById, obtenerEstadoEfectivo, urlMetodoParaRef, vistoDelModulo } from "./metodo-helper.js";
 import { cabezaGrande } from "./ui-ficha.js";
@@ -173,7 +173,7 @@ function aclaraciones(app, a, mod, visto, marcar) {
 }
 
 function fueraDelMetodo(app, a, bloque, marcas) {
-  const extras = [...marcas.values()].filter((m) => m.ref.startsWith("extra-") && m.bloque === bloque);
+  const extras = extrasDe(marcas, bloque);
   const cambiar = (x, cambio) => app.cambiar((estado) => [{ store: "marcas", op: "put", value: { ...estado.marcas.find((m) => m.key === x.key), ...cambio } }], "Guardado");
   return el("section", { className: "categoria" },
     el("h2", null, "Fuera del Método"),
@@ -185,7 +185,7 @@ function fueraDelMetodo(app, a, bloque, marcas) {
         x.link && el("a", { className: "boton", href: x.link, target: "_blank", rel: "noopener", "aria-label": `Abrir ${x.titulo} en el Método` }, "Abrir"),
         boton("boton boton--peligro", "Quitar", () => app.cambiar(() => [{ store: "marcas", op: "delete", key: x.key }], `Quitaste ${x.titulo}`)))),
       el("form", {
-        className: "extra",
+        className: "extra", "data-queda": "nuevo-extra",
         onSubmit: (ev) => {
           ev.preventDefault();
           const entrada = ev.target.elements[0];

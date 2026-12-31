@@ -46,6 +46,8 @@ body {
 h1, h2, h3, p, ul, blockquote { margin: 0; }
 ul { padding: 0; list-style: none; }
 h1 { font-weight: 900; font-stretch: 125%; line-height: 1; overflow-wrap: anywhere; }
+/* Un link pegado no tiene espacios donde cortarse: se corta igual, así no se sale de su tarjeta */
+.cancion strong, .cancion__detalle, .cancion-grande__cuerpo, .modulo__cabeza h3, .modulo__nota, .frase small, .fila__texto, .aclaraciones label, .chip, #toast span { min-width: 0; overflow-wrap: anywhere; }
 h2 { font-weight: 900; font-stretch: 116%; letter-spacing: -0.02em; line-height: 1.05; }
 a { color: inherit; }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -237,6 +239,7 @@ h1 {
   /* Las flechitas aparecen recién al pasar por el alumno, para no repetir el mismo dibujo en toda la pantalla */
   .alumno__mover { position: absolute; inset: 0.2rem 0.2rem 0.2rem auto; background: #fff; opacity: 0; }
   .alumno:hover .alumno__mover, .alumno__mover:focus-visible { opacity: 1; }
+  .esporadicos .alumno a { padding-right: 2.95rem; } /* Con su lugar: si no, a un nombre corto lo tapaban entero */
 }
 .alumno--moviendo { opacity: 0.35; }
 .alumno--copia { position: fixed; z-index: 4; pointer-events: none; box-shadow: 0 0.8rem 1.4rem rgb(20 18 31 / 0.35); }

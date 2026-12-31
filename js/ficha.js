@@ -275,6 +275,12 @@ export function marcasDeAlumno(marcas, alumnoId) {
   return new Map(marcas.filter((m) => m.alumnoId === alumnoId).map((m) => [m.ref, m]));
 }
 
+/** Lo que no está en el Método, en el orden en que se fue sumando: al leerlo de la base viene mezclado. */
+export function extrasDe(marcas, bloque = null) {
+  return [...marcas.values()].filter((m) => m.ref.startsWith("extra-") && (!bloque || m.bloque === bloque))
+    .sort((x, y) => String(x.fecha || "").localeCompare(String(y.fecha || "")));
+}
+
 export function crearMarca(alumnoId, ref, estado, nota = "", extra = {}) {
   return { key: `${alumnoId}::${ref}`, alumnoId, ref, estado, nota, fecha: ahoraLocalISO(), ...extra };
 }

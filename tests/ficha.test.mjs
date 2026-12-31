@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  cambiarDeDia, completarAlumno, completarDatos, crearExtra, crearMarca, cumpleDeLaSemana, datosQueFaltan, edadDe, elegirOpcion, identificarCancion, limpiarInstrumentos, marcarMetodo, marcasDeAlumno,
+  cambiarDeDia, completarAlumno, completarDatos, crearExtra, crearMarca, cumpleDeLaSemana, datosQueFaltan, edadDe, elegirOpcion, extrasDe, identificarCancion, limpiarInstrumentos, marcarMetodo, marcasDeAlumno,
   migrarDesdeV1, nombrarLoQueFalta, partirLista, ponerBateria, ponerCumpleanos, ponerEdad, prepararCambio, sacarRetirados, separarFills, separarPedidos, sugerirCanciones, sumarCancion, textoBateria
 } from "../js/ficha.js";
 import { bloqueDeModulo, enTramos, itemsByRef, leerLinkDelMetodo, modulosById, obtenerEstadoEfectivo, retiradosDelMetodo, urlMetodoParaRef, vistoDelModulo } from "../js/metodo-helper.js";
@@ -461,4 +461,14 @@ test("el link de un ritmo del creador queda entero, con su nombre, y siempre abr
   }
   assert.equal(leerLinkDelMetodo("Break de la murga #2"), null);
   assert.ok(!("link" in crearExtra("a", "Break de la murga", "breaks")));
+});
+
+test("lo de Fuera del Método queda en el orden en que se sumó, aunque la base lo devuelva mezclado", () => {
+  const extra = (ref, fecha, bloque = "ritmos") => ({ key: `juana::${ref}`, alumnoId: "juana", ref, estado: "bien", titulo: ref, bloque, fecha });
+  const marcas = marcasDeAlumno([
+    extra("extra-c", "2026-12-31T10:00:05-03:00"), extra("extra-a", "2026-12-31T10:00:09-03:00"), extra("extra-b", "2026-12-28"), extra("extra-d", "2026-12-30", "breaks"),
+    { key: "juana::extra-z", alumnoId: "juana", ref: "extra-z", estado: "bien", titulo: "de antes, sin fecha", bloque: "ritmos" }, crearMarca("juana", "r1", "bien")
+  ], "juana");
+  assert.deepEqual(extrasDe(marcas, "ritmos").map((m) => m.ref), ["extra-z", "extra-b", "extra-c", "extra-a"]);
+  assert.equal(extrasDe(marcas).length, 5);
 });

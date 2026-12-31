@@ -37,7 +37,7 @@ export function avisoRetirados(app, alumnos, enLaFicha = false) {
 export function vistaAlumnos(app) {
   const hoy = diaDeHoy();
   const coincide = (a) => normalizarTexto(a.nombre).includes(normalizarTexto(busqueda));
-  const archivados = app.estado.alumnos.filter((a) => a.archivado && coincide(a));
+  const archivados = app.estado.alumnos.filter((a) => a.archivado && coincide(a)).sort((x, y) => x.nombre.localeCompare(y.nombre));
   const dias = diasDesde(leerLS(LS_KEYS.ULTIMO_BACKUP) || "");
   const faltaBackup = app.estado.alumnos.length > 0 && (dias === null || dias >= 7);
 

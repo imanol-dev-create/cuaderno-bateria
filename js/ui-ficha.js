@@ -1,6 +1,6 @@
 // La ficha de un alumno (columnas) y cada bloque en grande. Acá se mira; se marca en ui-marcar.js.
 
-import { BLOQUES, datosQueFaltan, deLaUltimaALaPrimera, detalleCancion, marcasDeAlumno, NIVELES, nombrarLoQueFalta, textoBateria, textoEdad } from "./ficha.js";
+import { BLOQUES, datosQueFaltan, deLaUltimaALaPrimera, detalleCancion, extrasDe, marcasDeAlumno, NIVELES, nombrarLoQueFalta, textoBateria, textoEdad } from "./ficha.js";
 import { figuraDe } from "./figura.js";
 import { bloqueDeModulo, enTramos, itemsByRef, modulosById, urlMetodoParaRef, vistoDelModulo } from "./metodo-helper.js";
 import { avisoRetirados, logo } from "./ui-alumnos.js";
@@ -15,7 +15,7 @@ function contenidoDelMetodo(app, alumno, bloque) {
     .map((m) => vistoDelModulo(m, marcas))
     .filter(Boolean)
     .map((v) => ({ ...v, nota: alumno.aclaraciones[v.mod.id] || v.nota }));
-  const extras = [...marcas.values()].filter((m) => m.ref.startsWith("extra-") && m.bloque === bloque);
+  const extras = extrasDe(marcas, bloque);
   return { modulos, extras, vacio: modulos.length + extras.length === 0 };
 }
 

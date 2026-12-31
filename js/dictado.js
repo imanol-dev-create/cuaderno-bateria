@@ -235,7 +235,8 @@ export function microfonoPara(campo, alError) {
     type: "button", className: "microfono",
     onClick: () => (dictado.grabando ? dictado.detener() : dictado.iniciar(campo.value))
   }, icono, palabra);
-  // Si se cambia de pantalla mientras graba, el micrófono no queda abierto
+  // Si se cambia de pantalla o se cierra el cartel mientras graba, el micrófono no queda abierto
   addEventListener("hashchange", () => dictado.detener(), { once: true });
+  document.getElementById("dialogo").addEventListener("close", () => dictado.detener(), { once: true });
   return { boton, terminar: () => dictado.detenerYEsperar() };
 }
